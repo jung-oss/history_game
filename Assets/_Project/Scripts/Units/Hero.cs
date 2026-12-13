@@ -1,0 +1,306 @@
+using System;
+using System.Collections.Generic;
+using HistoryGame.Abilities;
+using HistoryGame.Enemies;
+using HistoryGame.Interactables;
+using UnityEngine;
+
+namespace HistoryGame.Units
+{
+    /// <summary>
+    /// 영웅: 기력, 능력 목록, 그리고 "대상에게 걸어가서 → (시전) → 실행" 흐름을 맡는다.
+    /// 능력 컴포넌트(HeroAbility)는 같은 오브젝트에 붙이며, 붙인 순서가 단축키 순서다.
+    /// </summary>
+    [RequireComponent(typeof(Unit))]
+    public class Hero : MonoBehaviour
+    {
+        /// <summary>화면에 알릴 일 (물건을 찾음 등). HeroHud가 듣는다</summary>
+        public static event Action<Unit, string> Notice;
+
+        [SerializeField] HeroData data;
+
+        [SerializeField, Tooltip("구출할 때 다가가야 하는 거리(m)")]
+        float rescueRange = 1.6f;
+
+        [SerializeField, Tooltip("구출에 걸리는 시간(초)")]
+        float rescueSeconds = 2f;
+
+        [SerializeField, Tooltip("포박한 적을 뒤지는 시간(초)")]
+        float searchSeconds = 1.5f;
+
+        [SerializeField, Tooltip("헌병에게서 빼앗은 진짜 통행증이 유효한 시간(초)")]
+        float passFromLootSeconds = 60f;
+
+        Unit unit;
+        readonly List<HeroAbility> abilities = new();
+
+        // 다가가기
+        Func<Vector3> approachPosition;
+        Func<bool> approachStillValid;
+        Action approachArrived;
+        float approachRange;
+        float repathTimer;
+
+        // 시전
+        Action channelDone;
+        float channelTime;
+        float channelTotal;
+        Vector3 channelStartPosition;
+
+        public HeroData Data => data;
+        public Unit Unit => unit;
+        public IReadOnlyList<HeroAbility> Abilities => abilities;
+        public float Energy { get; private set; }
+        public float MaxEnergy => data != null ? data.maxEnergy : 100f;
+        public string DisplayName => data != null ? data.displayName : unit.DisplayName;
+
+        public bool IsChanneling => channelDone != null;
+        public string ChannelLabel { get; private set; }
+        public float ChannelProgress => channelTotal > 0f ? Mathf.Clamp01(channelTime / channelTotal) : 0f;
+        public bool IsBusy => IsChanneling || approachArrived != null;
+
+        void Awake()
+        {
+            unit = GetComponent<Unit>();
+            GetComponents(abilities);
+            Energy = MaxEnergy;
+        }
+
+        void Start()
+        {
+            // Unit.Awake가 끝난 뒤에 속도를 정해야 하므로 Start에서
+            if (data != null)
+                unit.SetMoveSpeed(data.moveSpeed);
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            float regen = data != null ? data.energyRegenPerSecond : 4f;
+            Energy = Mathf.Min(MaxEnergy, Energy + regen * dt);
+
+            if (unit.IsCaptured)
+            {
+                CancelActions();
+                return;
+            }
+
+            if (IsChanneling)
+            {
+                UpdateChannel(dt);
+                return;
+            }
+
+            if (approachArrived != null)
+                UpdateApproach(dt);
+        }
+
+        // ───────── 능력 쓰기 ─────────
+
+        /// <summary>
+        /// 능력을 쓴다. 대상이 멀면 걸어가서 쓴다. 바로 쓸 수 없으면 false와 이유.
+        /// </summary>
+        public bool TryUse(HeroAbility ability, AbilityTarget target, out string reason)
+        {
+            if (!ability.CanUse(out reason))
+                return false;
+            if (!ability.IsValidTarget(target, out reason))
+                return false;
+
+            CancelActions();
+
+            if (ability.TargetType == AbilityTargetType.Self)
+            {
+                Begin(ability, target);
+                return true;
+            }
+
+            float range = ability.Data != null ? ability.Data.range : 2f;
+            Approach(() => target.Position, range,
+                () => ability.IsValidTarget(target, out _),
+                () => Begin(ability, target));
+            return true;
+        }
+
+        /// <summary>붙잡힌 동료에게 가서 구출한다.</summary>
+        public bool TryRescue(Unit captive)
+        {
+            if (captive == null || captive == unit || !captive.IsCaptured || unit.IsCaptured)
+                return false;
+
+            CancelActions();
+            Approach(() => captive.transform.position, rescueRange,
+                () => captive != null && captive.IsCaptured,
+                () => StartChannel("구출", rescueSeconds, captive.Release));
+            return true;
+        }
+
+        /// <summary>포박한 적에게 가서 몸을 뒤진다 (1.5초). 나온 물건은 바로 이 영웅이 갖는다.</summary>
+        public bool TrySearch(EnemyController enemy)
+        {
+            if (enemy == null || !enemy.CanBeSearched || unit.IsCaptured)
+                return false;
+
+            CancelActions();
+            Approach(() => enemy.transform.position, rescueRange,
+                () => enemy != null && enemy.CanBeSearched,
+                () => StartChannel("뒤지는 중", searchSeconds, () => ReceiveLoot(enemy.TakeLoot(), enemy)));
+            return true;
+        }
+
+        /// <summary>열쇠가 있으면 잠긴 문에 가서 연다 (열쇠 하나를 쓴다)</summary>
+        public bool TryOpenWithKey(Door door)
+        {
+            if (door == null || !door.IsLocked || unit.Keys <= 0 || unit.IsCaptured)
+                return false;
+
+            CancelActions();
+            Approach(() => door.transform.position, rescueRange,
+                () => door != null && door.IsLocked && unit.Keys > 0,
+                () => StartChannel("열쇠로 여는 중", 0.6f, () =>
+                {
+                    if (!door.IsLocked || unit.Keys <= 0)
+                        return;
+                    unit.Keys--;
+                    door.Unlock();
+                    Notice?.Invoke(unit, "열쇠로 문을 열었다");
+                }));
+            return true;
+        }
+
+        void ReceiveLoot(LootType loot, EnemyController from)
+        {
+            string who = from != null && from.Data != null ? from.Data.displayName : "적";
+            switch (loot)
+            {
+                case LootType.Key:
+                    unit.Keys++;
+                    Notice?.Invoke(unit, $"{who}에게서 열쇠를 찾았다 — 잠긴 문에 오른쪽 클릭(패드 A)으로 연다");
+                    break;
+                case LootType.Pass:
+                    unit.GrantPass(passFromLootSeconds);
+                    Notice?.Invoke(unit, $"{who}에게서 진짜 통행증을 찾았다 — {passFromLootSeconds:0}초 동안 검문소 통과");
+                    break;
+                case LootType.SpyNotebook:
+                    unit.HasSpyNotebook = true;
+                    Notice?.Invoke(unit, $"{who}의 수첩을 빼앗았다 — 누구를 밀고했는지 적혀 있다");
+                    break;
+                default:
+                    Notice?.Invoke(unit, $"{who}에게서 아무것도 나오지 않았다");
+                    break;
+            }
+        }
+
+        public void SpendEnergy(float amount)
+        {
+            Energy = Mathf.Max(0f, Energy - amount);
+        }
+
+        /// <summary>진행 중인 다가가기·시전을 모두 취소 (새 이동 명령을 받았을 때 등)</summary>
+        public void CancelActions()
+        {
+            approachArrived = null;
+            approachPosition = null;
+            approachStillValid = null;
+            channelDone = null;
+            ChannelLabel = null;
+            channelTime = 0f;
+            channelTotal = 0f;
+        }
+
+        void Begin(HeroAbility ability, AbilityTarget target)
+        {
+            if (ability.Data != null && ability.Data.channelSeconds > 0f)
+            {
+                StartChannel(ability.DisplayName, ability.Data.channelSeconds, () =>
+                {
+                    // 시전하는 동안 상황이 바뀌었을 수 있으니 다시 확인
+                    if (ability.CanUse(out _) && ability.IsValidTarget(target, out _))
+                        ability.Execute(target);
+                });
+            }
+            else
+            {
+                ability.Execute(target);
+            }
+        }
+
+        // ───────── 다가가기 ─────────
+
+        void Approach(Func<Vector3> position, float range, Func<bool> stillValid, Action arrived)
+        {
+            approachPosition = position;
+            approachRange = range;
+            approachStillValid = stillValid;
+            approachArrived = arrived;
+            repathTimer = 0f;
+            UpdateApproach(0f);
+        }
+
+        void UpdateApproach(float dt)
+        {
+            if (approachStillValid != null && !approachStillValid())
+            {
+                CancelActions();
+                unit.Stop();
+                return;
+            }
+
+            Vector3 target = approachPosition();
+            Vector3 flat = target - transform.position;
+            flat.y = 0f;
+
+            if (flat.magnitude <= approachRange)
+            {
+                unit.Stop();
+                if (flat.sqrMagnitude > 0.001f)
+                    transform.rotation = Quaternion.LookRotation(flat);
+
+                var arrived = approachArrived;
+                approachArrived = null;
+                approachPosition = null;
+                approachStillValid = null;
+                arrived();
+                return;
+            }
+
+            // 움직이는 대상을 따라가도록 가끔 길을 다시 찾는다
+            repathTimer -= dt;
+            if (repathTimer <= 0f)
+            {
+                repathTimer = 0.3f;
+                unit.MoveTo(target);
+            }
+        }
+
+        // ───────── 시전 ─────────
+
+        void StartChannel(string label, float seconds, Action done)
+        {
+            unit.Stop();
+            ChannelLabel = label;
+            channelTotal = Mathf.Max(0.01f, seconds);
+            channelTime = 0f;
+            channelDone = done;
+            channelStartPosition = transform.position;
+        }
+
+        void UpdateChannel(float dt)
+        {
+            // 움직이면 취소
+            if ((transform.position - channelStartPosition).sqrMagnitude > 0.25f)
+            {
+                CancelActions();
+                return;
+            }
+
+            channelTime += dt;
+            if (channelTime >= channelTotal)
+            {
+                var done = channelDone;
+                CancelActions();
+                done();
+            }
+        }
+    }
+}

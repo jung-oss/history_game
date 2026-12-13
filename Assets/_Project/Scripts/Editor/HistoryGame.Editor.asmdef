@@ -1,0 +1,20 @@
+{
+    "name": "HistoryGame.Editor",
+    "rootNamespace": "HistoryGame.EditorTools",
+    "references": [
+        "HistoryGame.Gameplay",
+        "Unity.AI.Navigation",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

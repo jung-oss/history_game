@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7c44225dbd604c49b8f0c3407aa149d, type: 3}
+  m_Name: Enemy_Constable
+  m_EditorClassIdentifier: HistoryGame.Gameplay::HistoryGame.Enemies.EnemyData
+  displayName: "\uC21C\uC0AC"
+  nearDistance: 6
+  farDistance: 12
+  viewAngle: 90
+  eyeHeight: 1.6
+  nearDetectSeconds: 0.6
+  farDetectSeconds: 2.5
+  awarenessDecayPerSecond: 0.25
+  patrolSpeed: 2
+  investigateSpeed: 3
+  chaseSpeed: 4.5
+  turnSpeed: 240
+  suspiciousGiveUpSeconds: 1.2
+  searchSeconds: 6
+  alarmLoseSightSeconds: 4
+  seesThroughDisguise: 0
