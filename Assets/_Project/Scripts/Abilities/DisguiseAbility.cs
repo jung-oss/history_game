@@ -1,3 +1,4 @@
+using HistoryGame.Units;
 namespace HistoryGame.Abilities
 {
     /// <summary>
@@ -12,6 +13,7 @@ namespace HistoryGame.Abilities
         public override bool IsActive => unit != null && unit.IsDisguised;
         public float TimeLeft => IsActive ? timeLeft : 0f;
         public override float CurrentCost => IsActive ? 0f : base.CurrentCost;
+        public override string ExecuteAnim => AnimNames.Disguise;
 
         protected override void Update()
         {

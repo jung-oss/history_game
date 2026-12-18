@@ -38,5 +38,8 @@ namespace HistoryGame.Abilities
 
         [Tooltip("시전 시간(초). 그동안 움직이면 취소된다. 0이면 즉시")]
         public float channelSeconds;
+
+        [Tooltip("도구 개수 (미션 안에서 쓸 수 있는 총 횟수). 0 = 능력의 기본값, -1 = 무제한")]
+        public int charges;
     }
 }

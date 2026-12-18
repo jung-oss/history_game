@@ -44,6 +44,31 @@ namespace HistoryGame.Enemies
         /// <summary>어떤 적이든 상태가 바뀌면 알린다. (UI, 미션 판정이 듣는다)</summary>
         public static event Action<EnemyController, AlertState> AlertStateChanged;
 
+        /// <summary>
+        /// 경계 단계가 바뀔 때 자세한 정보와 함께 알린다 (발견한 적의 위치, 발견된 요원, 쫓는 곳).
+        /// 경보 화면 연출(⑤)·호루라기(③)·경보 음악(④)이 듣는다. AlertStateChanged와 같은 순간에 나간다.
+        /// </summary>
+        public static event Action<AlertChange> AlertChanged;
+
+        /// <summary>
+        /// 개가 짖었을 때 (개, 개의 위치, 소리가 들리는 반지름 m). ③이 짖는 소리를 붙인다.
+        /// 판정(경비가 듣고 오는 것)은 이미 끝난 뒤에 나간다. 흰 소리 고리는 ②가 띄운다.
+        /// </summary>
+        public static event Action<EnemyController, Vector3, float> Barked;
+
+        /// <summary>지금 경보(Alarm) 중인 적의 수. 0이면 경보가 아니다</summary>
+        public static int AlarmCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var e in all)
+                    if (e.State == AlertState.Alarm)
+                        n++;
+                return n;
+            }
+        }
+
         [SerializeField] EnemyData data;
 
         [SerializeField, Tooltip("비워 두면 제자리를 지키는 보초가 된다")]
@@ -64,6 +89,7 @@ namespace HistoryGame.Enemies
         NavMeshAgent agent;
         Collider bodyCollider;
         Unit seenUnit;
+        Unit spottedUnit; // 지금 단계의 원인이 된 요원 (신호용). 소리·동료 발견이면 null
         Vector3 lastKnownPosition;
         float stateTimer;
         bool searchArrived;
@@ -75,6 +101,7 @@ namespace HistoryGame.Enemies
         Vector3 homePosition;
         float footOffset = -1f;
         Transform distractor;
+        float barkTimer;
 
         // 동료 구하기
         EnemyController reviveTarget;
@@ -103,7 +130,10 @@ namespace HistoryGame.Enemies
         public bool CanBeSearched => State == AlertState.TiedUp && !IsCarried && !Searched;
 
         /// <summary>변장 요원이 말을 걸 수 있는 상태인가</summary>
-        public bool CanBeDistracted => State == AlertState.Patrol || State == AlertState.Distracted;
+        public bool CanBeDistracted => !IsAnimal && (State == AlertState.Patrol || State == AlertState.Distracted);
+
+        /// <summary>동물인가 (경비견 등). 해치지 않으므로 기절·포박·업기·말 걸기 대상이 아니고, 요원을 붙잡지도 않는다</summary>
+        public bool IsAnimal => data != null && data.isAnimal;
 
         /// <summary>발밑 높이 (서 있을 때 오브젝트 중심 기준, 보통 음수)</summary>
         public float FootOffset => footOffset;
@@ -156,6 +186,7 @@ namespace HistoryGame.Enemies
             if (seenUnit != null)
             {
                 lastKnownPosition = seenUnit.transform.position;
+                spottedUnit = seenUnit;
                 Awareness = Mathf.Min(1f, Awareness + rate * dt);
             }
             else if (State != AlertState.Alarm)
@@ -164,7 +195,8 @@ namespace HistoryGame.Enemies
             }
 
             // 요원이 안 보이는데 쓰러진 동료가 보이면 구하러 간다
-            if (seenUnit == null && (State == AlertState.Patrol || State == AlertState.Search || State == AlertState.Distracted))
+            // 동물은 동료를 풀어 주지 않는다
+            if (seenUnit == null && !IsAnimal && (State == AlertState.Patrol || State == AlertState.Search || State == AlertState.Distracted))
             {
                 var downed = FindVisibleDownedAlly();
                 if (downed != null)
@@ -200,14 +232,14 @@ namespace HistoryGame.Enemies
         /// <summary>이 유닛이 나를 기절시킬 수 있는가 (경보 중이 아니고, 그 유닛을 보고 있지 않을 때)</summary>
         public bool CanBeKnockedOutBy(Unit attacker)
         {
-            if (!IsConscious || State == AlertState.Alarm)
+            if (IsAnimal || !IsConscious || State == AlertState.Alarm)
                 return false;
             return seenUnit != attacker;
         }
 
         public void KnockOut(float seconds)
         {
-            if (!IsConscious)
+            if (!IsConscious || IsAnimal)
                 return;
             LieDown();
             EnterState(AlertState.Unconscious);
@@ -230,6 +262,7 @@ namespace HistoryGame.Enemies
             if (target != null)
             {
                 lastKnownPosition = target.transform.position;
+                spottedUnit = target;
                 target.SetDisguised(false);
             }
             Awareness = 1f;
@@ -287,7 +320,36 @@ namespace HistoryGame.Enemies
             if (!IsConscious || State == AlertState.Alarm || State == AlertState.Reviving)
                 return;
             lastKnownPosition = point;
+            spottedUnit = null;
             Awareness = Mathf.Max(Awareness, 0.35f);
+            EnterState(AlertState.Search);
+        }
+
+        /// <summary>
+        /// 개가 짖는 소리를 들었다. 사람 경비만 반응한다: 개가 요원을 본 곳으로 살피러 간다(수색).
+        /// 경보 중이거나 동료를 구하는 중이면 하던 일을 계속한다.
+        /// </summary>
+        public void HearBark(Vector3 spotPoint, Unit spotted, float awareness)
+        {
+            if (IsAnimal || !IsConscious || State == AlertState.Alarm || State == AlertState.Reviving)
+                return;
+            lastKnownPosition = spotPoint;
+            spottedUnit = spotted;
+            Awareness = Mathf.Max(Awareness, awareness);
+            EnterState(Awareness >= 1f ? AlertState.Alarm : AlertState.Search);
+        }
+
+        /// <summary>
+        /// 이 사람을 의심한다 (위조 통행증이 들켰을 때 등). 바로 붙잡지는 않고, 수색 단계로 그 사람을 쫓기 시작한다.
+        /// 다시 눈에 띄면 경보로 넘어간다.
+        /// </summary>
+        public void SuspectUnit(Unit unit)
+        {
+            if (!IsConscious || unit == null || State == AlertState.Alarm)
+                return;
+            lastKnownPosition = unit.transform.position;
+            spottedUnit = unit;
+            Awareness = Mathf.Max(Awareness, 0.8f);
             EnterState(AlertState.Search);
         }
 
@@ -394,11 +456,17 @@ namespace HistoryGame.Enemies
         {
             Awareness = 1f;
 
+            if (IsAnimal)
+            {
+                UpdateAnimalAlarm(dt);
+                return;
+            }
+
             if (seenUnit != null)
             {
                 stateTimer = 0f;
 
-                if (FlatDistance(seenUnit.transform.position) <= data.captureDistance)
+                if (!IsAnimal && FlatDistance(seenUnit.transform.position) <= data.captureDistance)
                 {
                     seenUnit.Capture();
                     seenUnit = null;
@@ -413,6 +481,45 @@ namespace HistoryGame.Enemies
             stateTimer += dt;
             if (stateTimer >= data.alarmLoseSightSeconds || Arrived())
                 EnterState(AlertState.Search);
+        }
+
+        /// <summary>
+        /// 동물의 경보: 쫓거나 붙잡지 않고 제자리에서 요원 쪽을 보며 짖는다 (적 유닛 문서 3-2 경비견).
+        /// 요원이 보이는 동안 barkInterval마다 다시 짖고, 안 보이면 잠시 뒤 수색(냄새 맡기)으로 넘어간다.
+        /// </summary>
+        void UpdateAnimalAlarm(float dt)
+        {
+            StopMoving();
+            FaceTowards(lastKnownPosition, dt);
+
+            if (seenUnit != null)
+            {
+                stateTimer = 0f;
+                barkTimer -= dt;
+                if (barkTimer <= 0f)
+                    Bark();
+                return;
+            }
+
+            stateTimer += dt;
+            if (stateTimer >= data.alarmLoseSightSeconds)
+                EnterState(AlertState.Search);
+        }
+
+        /// <summary>짖는다: 소리 반지름 안의 사람 경비가 개가 요원을 본 곳으로 살피러 온다</summary>
+        void Bark()
+        {
+            barkTimer = Mathf.Max(0.5f, data.barkInterval);
+            Vector3 here = transform.position;
+            foreach (var other in all)
+            {
+                if (other == this)
+                    continue;
+                if (other.FlatDistance(here) <= data.barkRadius)
+                    other.HearBark(lastKnownPosition, spottedUnit, data.barkAwareness);
+            }
+            NoiseRing.Spawn(here + Vector3.up * footOffset, data.barkRadius);
+            Barked?.Invoke(this, here, data.barkRadius);
         }
 
         void UpdateDistracted(float dt)
@@ -438,6 +545,7 @@ namespace HistoryGame.Enemies
         {
             reviveTarget = downed;
             downed.claimedBy = this;
+            spottedUnit = null;
             lastKnownPosition = downed.transform.position;
             Awareness = Mathf.Max(Awareness, 0.5f); // 동료가 쓰러진 걸 봤으니 긴장한다
             EnterState(AlertState.Reviving);
@@ -496,6 +604,7 @@ namespace HistoryGame.Enemies
                 reviveTarget = null;
             }
 
+            var previous = State;
             State = next;
             stateTimer = 0f;
 
@@ -504,6 +613,7 @@ namespace HistoryGame.Enemies
                 case AlertState.Patrol:
                     waitTimer = 0f;
                     distractor = null;
+                    spottedUnit = null;
                     if (route != null && route.Count > 0)
                         MoveTo(route.GetPoint(waypointIndex), data.patrolSpeed);
                     break;
@@ -519,7 +629,10 @@ namespace HistoryGame.Enemies
                     break;
 
                 case AlertState.Alarm:
-                    MoveTo(lastKnownPosition, data.chaseSpeed);
+                    if (IsAnimal)
+                        StopMoving(); // 짖기는 아래 신호를 보낸 뒤에 (Bark)
+                    else
+                        MoveTo(lastKnownPosition, data.chaseSpeed);
                     break;
 
                 case AlertState.Reviving:
@@ -530,11 +643,18 @@ namespace HistoryGame.Enemies
                 case AlertState.Unconscious:
                 case AlertState.TiedUp:
                     seenUnit = null;
+                    spottedUnit = null;
                     Awareness = 0f;
                     break;
             }
 
             AlertStateChanged?.Invoke(this, next);
+            AlertChanged?.Invoke(new AlertChange(this, previous, next,
+                transform.position, spottedUnit, lastKnownPosition));
+
+            // 개는 경보가 되는 순간 바로 짖는다 (단계 신호가 먼저 나간 뒤 — 경비가 반응하는 순서가 꼬이지 않게)
+            if (IsAnimal && next == AlertState.Alarm && previous != AlertState.Alarm)
+                Bark();
         }
 
         void ReleaseClaim()
@@ -550,6 +670,12 @@ namespace HistoryGame.Enemies
 
         void LieDown()
         {
+            if (IsAnimal)
+            {
+                // 동물은 눕히지 않는다: 엎드리는 동작(Dog_Lie)이 스스로 몸을 낮춘다 (③ 요청 12-16)
+                agent.enabled = false;
+                return;
+            }
             Vector3 p = transform.position;
             float groundY = p.y + footOffset;
             agent.enabled = false;
@@ -560,6 +686,17 @@ namespace HistoryGame.Enemies
 
         void StandUp()
         {
+            if (IsAnimal)
+            {
+                agent.enabled = true;
+                agent.Warp(transform.position);
+                claimedBy = null;
+                Awareness = data.awarenessAfterWaking;
+                lastKnownPosition = transform.position;
+                EnterState(AlertState.Search);
+                return;
+            }
+
             // 누운 자리(옮겨졌을 수도 있음)에서 일어선다
             Vector3 p = transform.position;
             float groundY = p.y - LyingHeight;
@@ -613,7 +750,7 @@ namespace HistoryGame.Enemies
             if (unit.IsDisguised && !data.seesThroughDisguise && !unit.IsCrouched && !unit.IsCarrying)
                 return 0f;
 
-            Vector3 target = unit.transform.position;
+            Vector3 target = unit.SightPoint; // 포복이면 낮아서 낮은 담·상자에 가린다
             if (!CanSeePoint(target, out float distance))
                 return 0f;
 

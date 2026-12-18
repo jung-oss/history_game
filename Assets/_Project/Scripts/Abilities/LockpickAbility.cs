@@ -1,3 +1,4 @@
+using HistoryGame.Units;
 namespace HistoryGame.Abilities
 {
     /// <summary>
@@ -5,6 +6,8 @@ namespace HistoryGame.Abilities
     /// </summary>
     public class LockpickAbility : HeroAbility
     {
+        public override ChannelAnim ChannelAnim => ChannelAnim.Lockpick;
+
         public override bool IsValidTarget(AbilityTarget target, out string reason)
         {
             if (!base.IsValidTarget(target, out reason))

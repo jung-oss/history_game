@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6dddfea0f2491d945a48e382fa9624a2, type: 3}
+  m_Name: Mission_Andong1920
+  m_EditorClassIdentifier: HistoryGame.Gameplay::HistoryGame.Game.MissionData
+  missionId: andong1920
+  title: "\uB0A8\uC740 \uBB38\uC11C\uB97C \uC62E\uACA8\uB77C"
+  subtitle: "1920\uB144 1\uC6D4 \xB7 \uC548\uB3D9 \uC774\uB96D\uC591\uD589 \u2192
+    \uC555\uB85D\uAC15 \u2192 \uC2E0\uC758\uC8FC"
+  sceneName: Mission_Andong1920
+  briefing: "\uC548\uB3D9 \uAD50\uD1B5\uC0AC\uBB34\uAD6D\uC7A5 \uD64D\uC131\uC775\uC774
+    \uBC00\uC815\uC758 \uBC00\uACE0\uB85C \uBD99\uC7A1\uD614\uB2E4. \uB0A8\uC740
+    \uC0AC\uB78C\uC740 \uC5F0\uB77D\uC6D0 \uC724\uC11C\uC9C4\uACFC \uADF8\uC758 \uB3D9\uB8CC
+    \uAC15\uD0DC\uC624. \uC77C\uBCF8 \uACBD\uCC30\uC758 \uC218\uC0C9\uC774 \uC774\uB96D\uC591\uD589\uAE4C\uC9C0
+    \uB2FF\uAE30 \uC804\uC5D0, \uB0A8\uC740 \uAE30\uBC00\uBB38\uC11C\uC640 \uC5F0\uB77D\uB9DD
+    \uBA85\uB2E8\uC744 \uC555\uB85D\uAC15 \uAC74\uB108 \uC2E0\uC758\uC8FC\uC758 \uC5F0\uB77D\uC6D0\uC5D0\uAC8C
+    \uB118\uACA8\uC57C \uD55C\uB2E4."
+  requiredMissions: []

@@ -1,3 +1,4 @@
+using HistoryGame.Units;
 using UnityEngine;
 
 namespace HistoryGame.Abilities
@@ -10,6 +11,10 @@ namespace HistoryGame.Abilities
     {
         [SerializeField, Tooltip("연기 반지름(m)")]
         float radius = 3f;
+
+        public override string ToolName => "연막 뭉치";
+        protected override int DefaultCharges => 3;
+        public override string ExecuteAnim => AnimNames.Throw;
 
         protected override void OnExecute(AbilityTarget target)
         {

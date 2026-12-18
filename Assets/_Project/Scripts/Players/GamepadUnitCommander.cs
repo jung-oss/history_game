@@ -105,6 +105,9 @@ namespace HistoryGame.Players
             if (pad.leftStickButton.wasPressedThisFrame)
                 ToggleCrouch();
 
+            if (pad.dpad.left.wasPressedThisFrame)
+                DeliveryAction();
+
             if (pad.buttonSouth.wasPressedThisFrame)
                 ContextAction();
 

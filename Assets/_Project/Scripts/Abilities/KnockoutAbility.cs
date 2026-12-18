@@ -1,3 +1,4 @@
+using HistoryGame.Units;
 namespace HistoryGame.Abilities
 {
     /// <summary>
@@ -7,10 +8,17 @@ namespace HistoryGame.Abilities
     /// </summary>
     public class KnockoutAbility : HeroAbility
     {
+        public override string ExecuteAnim => AnimNames.Strike;
+
         public override bool IsValidTarget(AbilityTarget target, out string reason)
         {
             if (!base.IsValidTarget(target, out reason))
                 return false;
+            if (target.Enemy.IsAnimal)
+            {
+                reason = "동물은 해치지 않습니다";
+                return false;
+            }
             if (!target.Enemy.IsConscious)
             {
                 reason = "이미 쓰러져 있습니다";

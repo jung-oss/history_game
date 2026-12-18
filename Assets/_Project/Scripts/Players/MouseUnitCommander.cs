@@ -125,6 +125,9 @@ namespace HistoryGame.Players
 
             if (kb.cKey.wasPressedThisFrame)
                 ToggleCrouch();
+
+            if (kb.gKey.wasPressedThisFrame)
+                DeliveryAction();
         }
 
         void ResolveTarget(Vector2 screenPos)

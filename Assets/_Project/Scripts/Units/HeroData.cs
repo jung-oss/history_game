@@ -25,5 +25,8 @@ namespace HistoryGame.Units
 
         [Header("이동")]
         public float moveSpeed = 3.5f;
+
+        [Tooltip("포복 이동 속도(m/s). 포복 동작(HG@Crouch_Walk)이 약 0.6m/s에 맞춰져 있어 이보다 빠르면 미끄러져 보인다")]
+        public float crouchSpeed = 0.6f;
     }
 }

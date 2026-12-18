@@ -17,6 +17,23 @@ namespace HistoryGame.Units
         /// <summary>화면에 알릴 일 (물건을 찾음 등). HeroHud가 듣는다</summary>
         public static event Action<Unit, string> Notice;
 
+        /// <summary>다른 곳(검문소, 은닉처 등)에서 화면에 알릴 때</summary>
+        public static void Announce(Unit unit, string text) => Notice?.Invoke(unit, text);
+
+        // ───────── HUD 신호 (⑤가 듣는다. 연결 규칙 4절) ─────────
+
+        /// <summary>
+        /// 기력이 바뀌었을 때 (영웅, 지금 기력, 최대 기력).
+        /// 회복은 매 프레임 조금씩이라, 정수 값이 바뀔 때와 가득 찼을 때만 보낸다. 쓸 때는 바로 보낸다.
+        /// </summary>
+        public static event Action<Hero, float, float> EnergyChanged;
+
+        /// <summary>시전을 시작했을 때 (영웅, 화면 이름, 걸리는 시간 초). 진행은 받는 쪽이 시간으로 채운다</summary>
+        public static event Action<Hero, string, float> ChannelStarted;
+
+        /// <summary>시전이 끝났을 때 (영웅, 끝까지 마쳤는가). 움직이거나 붙잡혀 취소되면 false</summary>
+        public static event Action<Hero, bool> ChannelEnded;
+
         [SerializeField] HeroData data;
 
         [SerializeField, Tooltip("구출할 때 다가가야 하는 거리(m)")]
@@ -28,8 +45,6 @@ namespace HistoryGame.Units
         [SerializeField, Tooltip("포박한 적을 뒤지는 시간(초)")]
         float searchSeconds = 1.5f;
 
-        [SerializeField, Tooltip("헌병에게서 빼앗은 진짜 통행증이 유효한 시간(초)")]
-        float passFromLootSeconds = 60f;
 
         Unit unit;
         readonly List<HeroAbility> abilities = new();
@@ -47,6 +62,8 @@ namespace HistoryGame.Units
         float channelTotal;
         Vector3 channelStartPosition;
 
+        int lastReportedEnergy = int.MinValue;
+
         public HeroData Data => data;
         public Unit Unit => unit;
         public IReadOnlyList<HeroAbility> Abilities => abilities;
@@ -55,6 +72,15 @@ namespace HistoryGame.Units
         public string DisplayName => data != null ? data.displayName : unit.DisplayName;
 
         public bool IsChanneling => channelDone != null;
+
+        /// <summary>시전 중 몸동작 (애니메이션용). 시전 중이 아니면 None</summary>
+        public ChannelAnim CurrentChannelAnim { get; private set; }
+
+        /// <summary>능력이 실제로 실행된 순간 (애니메이션 등이 듣는다)</summary>
+        public event Action<HeroAbility> AbilityExecuted;
+
+        /// <summary>HeroAbility.Execute가 부른다</summary>
+        public void NotifyAbilityExecuted(HeroAbility ability) => AbilityExecuted?.Invoke(ability);
         public string ChannelLabel { get; private set; }
         public float ChannelProgress => channelTotal > 0f ? Mathf.Clamp01(channelTime / channelTotal) : 0f;
         public bool IsBusy => IsChanneling || approachArrived != null;
@@ -70,7 +96,11 @@ namespace HistoryGame.Units
         {
             // Unit.Awake가 끝난 뒤에 속도를 정해야 하므로 Start에서
             if (data != null)
+            {
                 unit.SetMoveSpeed(data.moveSpeed);
+                unit.SetCrouchSpeed(data.crouchSpeed);
+            }
+            ReportEnergy(true);
         }
 
         void Update()
@@ -78,6 +108,7 @@ namespace HistoryGame.Units
             float dt = Time.deltaTime;
             float regen = data != null ? data.energyRegenPerSecond : 4f;
             Energy = Mathf.Min(MaxEnergy, Energy + regen * dt);
+            ReportEnergy(false);
 
             if (unit.IsCaptured)
             {
@@ -164,7 +195,7 @@ namespace HistoryGame.Units
                     unit.Keys--;
                     door.Unlock();
                     Notice?.Invoke(unit, "열쇠로 문을 열었다");
-                }));
+                }, ChannelAnim.Lockpick));
             return true;
         }
 
@@ -178,9 +209,12 @@ namespace HistoryGame.Units
                     Notice?.Invoke(unit, $"{who}에게서 열쇠를 찾았다 — 잠긴 문에 오른쪽 클릭(패드 A)으로 연다");
                     break;
                 case LootType.Pass:
-                    unit.GrantPass(passFromLootSeconds);
-                    Notice?.Invoke(unit, $"{who}에게서 진짜 통행증을 찾았다 — {passFromLootSeconds:0}초 동안 검문소 통과");
+                {
+                    var j = from != null && from.Data != null ? from.Data.jurisdiction : Jurisdiction.JapanesePolice;
+                    unit.AddPass(j, from);
+                    Notice?.Invoke(unit, $"{who}에게서 진짜 통행증({JurisdictionInfo.Name(j)}용)을 찾았다 — 같은 관할 검문소에서 한 번 통과. 주인이 깨어나면 무효");
                     break;
+                }
                 case LootType.SpyNotebook:
                     unit.HasSpyNotebook = true;
                     Notice?.Invoke(unit, $"{who}의 수첩을 빼앗았다 — 누구를 밀고했는지 적혀 있다");
@@ -194,18 +228,36 @@ namespace HistoryGame.Units
         public void SpendEnergy(float amount)
         {
             Energy = Mathf.Max(0f, Energy - amount);
+            ReportEnergy(true);
+        }
+
+        /// <summary>기력 신호를 보낸다. force가 아니면 정수 값이 바뀌었을 때만</summary>
+        void ReportEnergy(bool force)
+        {
+            int now = Mathf.FloorToInt(Energy);
+            if (!force && now == lastReportedEnergy)
+                return;
+            lastReportedEnergy = now;
+            EnergyChanged?.Invoke(this, Energy, MaxEnergy);
         }
 
         /// <summary>진행 중인 다가가기·시전을 모두 취소 (새 이동 명령을 받았을 때 등)</summary>
-        public void CancelActions()
+        public void CancelActions() => ClearActions(false);
+
+        /// <summary>다가가기·시전을 지운다. 시전 중이었으면 ChannelEnded(completed)를 보낸다</summary>
+        void ClearActions(bool channelCompleted)
         {
+            bool wasChanneling = channelDone != null;
             approachArrived = null;
             approachPosition = null;
             approachStillValid = null;
             channelDone = null;
+            CurrentChannelAnim = ChannelAnim.None;
             ChannelLabel = null;
             channelTime = 0f;
             channelTotal = 0f;
+            if (wasChanneling)
+                ChannelEnded?.Invoke(this, channelCompleted);
         }
 
         void Begin(HeroAbility ability, AbilityTarget target)
@@ -217,7 +269,7 @@ namespace HistoryGame.Units
                     // 시전하는 동안 상황이 바뀌었을 수 있으니 다시 확인
                     if (ability.CanUse(out _) && ability.IsValidTarget(target, out _))
                         ability.Execute(target);
-                });
+                }, ability.ChannelAnim);
             }
             else
             {
@@ -275,14 +327,16 @@ namespace HistoryGame.Units
 
         // ───────── 시전 ─────────
 
-        void StartChannel(string label, float seconds, Action done)
+        void StartChannel(string label, float seconds, Action done, ChannelAnim anim = ChannelAnim.KneelWork)
         {
             unit.Stop();
+            CurrentChannelAnim = anim;
             ChannelLabel = label;
             channelTotal = Mathf.Max(0.01f, seconds);
             channelTime = 0f;
             channelDone = done;
             channelStartPosition = transform.position;
+            ChannelStarted?.Invoke(this, label, channelTotal);
         }
 
         void UpdateChannel(float dt)
@@ -298,7 +352,7 @@ namespace HistoryGame.Units
             if (channelTime >= channelTotal)
             {
                 var done = channelDone;
-                CancelActions();
+                ClearActions(true);
                 done();
             }
         }

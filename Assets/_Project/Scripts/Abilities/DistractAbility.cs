@@ -1,3 +1,4 @@
+using HistoryGame.Units;
 using HistoryGame.Enemies;
 
 namespace HistoryGame.Abilities
@@ -9,6 +10,8 @@ namespace HistoryGame.Abilities
     /// </summary>
     public class DistractAbility : HeroAbility
     {
+        public override string ExecuteAnim => AnimNames.Talk;
+
         public override bool CanUse(out string reason)
         {
             if (!base.CanUse(out reason))

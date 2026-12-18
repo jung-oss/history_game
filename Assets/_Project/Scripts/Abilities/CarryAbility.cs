@@ -1,3 +1,4 @@
+using HistoryGame.Units;
 using HistoryGame.Enemies;
 using UnityEngine;
 using UnityEngine.AI;
@@ -14,8 +15,11 @@ namespace HistoryGame.Abilities
         [SerializeField, Tooltip("업고 있을 때 이동 속도 배율")]
         float carrySpeedMultiplier = 0.6f;
 
-        [SerializeField, Tooltip("업은 몸의 위치 (영웅 기준)")]
-        Vector3 carryOffset = new(0f, 0.9f, 0f);
+        // 소방관식 업기 (③ 12-16): 업힌 적의 엉덩이(오브젝트 중심)가 업는 사람 어깨 높이·몸 중심선 위에 온다.
+        // 회전(Z축 90도, 머리가 왼쪽)은 EnemyController.PickUp이 정하고 바꾸지 않는다.
+        // 예전 carryOffset(영웅 중심 기준 0.9)과 이름을 달리해, 씬에 저장된 옛 값 대신 새 기본값을 쓴다.
+        [SerializeField, Tooltip("업힌 적 엉덩이의 위치. 업는 사람 발밑 기준(m). 떠 보이거나 몸에 파묻히면 y만 고친다 (키 1.72m 기준 어깨 약 1.45)")]
+        Vector3 carriedHipFromFeet = new(0f, 1.45f, 0f);
 
         EnemyController carried;
 
@@ -23,6 +27,7 @@ namespace HistoryGame.Abilities
         public override bool IsActive => carried != null;
         public override AbilityTargetType TargetType => carried != null ? AbilityTargetType.Self : AbilityTargetType.Enemy;
         public override float CurrentCost => 0f;
+        public override string ExecuteAnim => AnimNames.PickUp;
 
         protected override void Update()
         {
@@ -65,7 +70,10 @@ namespace HistoryGame.Abilities
             }
 
             carried = target.Enemy;
-            carried.PickUp(transform, carryOffset);
+            // 영웅 오브젝트 중심은 발밑보다 NavMeshAgent 바닥 띄움만큼 위에 있다
+            float feetToCenter = transform.position.y - unit.FootPosition.y;
+            var localOffset = carriedHipFromFeet - new Vector3(0f, feetToCenter / Mathf.Max(0.01f, transform.lossyScale.y), 0f);
+            carried.PickUp(transform, localOffset);
             unit.SetCarrying(true, carrySpeedMultiplier);
         }
 

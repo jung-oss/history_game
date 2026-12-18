@@ -1,3 +1,4 @@
+using HistoryGame.Units;
 using UnityEngine;
 
 namespace HistoryGame.Abilities
@@ -14,6 +15,10 @@ namespace HistoryGame.Abilities
 
         [SerializeField, Tooltip("돌이 날아가는 시간(초)")]
         float flightSeconds = 0.6f;
+
+        public override string ToolName => "돌멩이";
+        protected override int DefaultCharges => 5; // 돌무더기에서 다시 채운다
+        public override string ExecuteAnim => AnimNames.Throw;
 
         protected override void OnExecute(AbilityTarget target)
         {

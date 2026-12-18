@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace HistoryGame.Abilities
@@ -8,6 +9,21 @@ namespace HistoryGame.Abilities
     /// </summary>
     public class SmokeCloud : MonoBehaviour
     {
+        /// <summary>연막이 생겼을 때 (구름). 판정 범위: Center·Radius·Duration — 보이는 크기 = 판정 (③이 효과를 붙인다)</summary>
+        public static event Action<SmokeCloud> Spawned;
+
+        /// <summary>연막이 사라졌을 때</summary>
+        public static event Action<SmokeCloud> Cleared;
+
+        /// <summary>연막을 피운 땅 위의 점</summary>
+        public Vector3 Center { get; private set; }
+
+        /// <summary>시야를 막는 반지름(m)</summary>
+        public float Radius => radius;
+
+        /// <summary>전체 지속 시간(초)</summary>
+        public float Duration => lifeTime;
+
         float lifeTime;
         float age;
         float radius;
@@ -31,6 +47,7 @@ namespace HistoryGame.Abilities
             var cloud = go.AddComponent<SmokeCloud>();
             cloud.lifeTime = seconds;
             cloud.radius = radius;
+            cloud.Center = groundPoint;
 
             var shader = Shader.Find("Sprites/Default");
             if (shader != null)
@@ -38,6 +55,7 @@ namespace HistoryGame.Abilities
                 cloud.material = new Material(shader) { color = cloud.baseColor };
                 renderer.material = cloud.material;
             }
+            Spawned?.Invoke(cloud);
             return cloud;
         }
 
@@ -62,6 +80,7 @@ namespace HistoryGame.Abilities
 
         void OnDestroy()
         {
+            Cleared?.Invoke(this);
             if (material != null)
                 Destroy(material);
         }

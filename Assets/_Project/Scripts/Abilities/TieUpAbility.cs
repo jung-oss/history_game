@@ -7,6 +7,8 @@ namespace HistoryGame.Abilities
     /// </summary>
     public class TieUpAbility : HeroAbility
     {
+        public override string ToolName => "포박 끈"; // 무제한
+
         public override bool IsValidTarget(AbilityTarget target, out string reason)
         {
             if (!base.IsValidTarget(target, out reason))

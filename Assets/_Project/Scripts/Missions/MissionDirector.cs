@@ -19,11 +19,22 @@ namespace HistoryGame.Missions
     /// 2. 작전: 목표 3개 (문서 챙기기 → 압록강 건너기 → 연락원에게 전달)
     /// 3. 결과: 걸린 시간·경보·기절·붙잡힘 → 역사 노트 (기록 / 창작 / 오늘과의 연결)
     ///    넘기기: Enter·Space·→·패드 A / 뒤로: Backspace·←·패드 B / R·패드 Start: 다시 하기
-    /// 실패(붙잡힘 시간 초과, 모두 붙잡힘)는 HeroHud가 맡는다.
+    /// 실패 화면(붙잡힘 시간 초과, 모두 붙잡힘)은 HeroHud(⑤)가 그린다.
+    ///
+    /// 미션 끝 신호 (④ → ⑤, 연결 규칙 4절, 2026-12-16):
+    /// 성공·실패가 정해지면 <see cref="Ended"/>를 한 번만 낸다. 저장·결과 화면·다음 미션은 ⑤가 이 신호를 받아 한다.
+    /// 브리핑·결과 화면 그리기와 R 다시 하기는 ⑤가 넘겨받을 때까지 지금 모습 그대로 둔다(⑤ 요청함 12-16).
     /// </summary>
     public class MissionDirector : MonoBehaviour
     {
-        enum Phase { Briefing, Playing, Result }
+        enum Phase { Briefing, Playing, Result, Failed }
+
+        /// <summary>미션이 끝남 (성공·실패, 이유, 통계). 미션마다 한 번만 온다</summary>
+        public static event System.Action<MissionEnd> Ended;
+
+        // 도메인 다시 읽기를 끈 Play 설정에서도 지난 Play의 구독이 남지 않게 비운다
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Ended = null;
 
         [SerializeField] string missionTitle = "남은 문서를 옮겨라";
         [SerializeField] string missionSubtitle = "1920년 1월 · 안동 이륭양행 → 압록강 → 신의주";
@@ -37,12 +48,16 @@ namespace HistoryGame.Missions
 
         [SerializeField] HistoryNoteData historyNote;
 
-        [SerializeField, Tooltip("이 z 좌표보다 앞(북쪽)으로 가면 강을 건넌 것으로 본다")]
+        [SerializeField, Tooltip("이 z 좌표를 넘어가면 강을 건넌 것으로 본다")]
         float riverCrossedZ = 12f;
+
+        [SerializeField, Tooltip("켜면 남쪽(−Z)으로 건넌다: z가 riverCrossedZ보다 작아야 건넌 것. 안동(북) → 신의주(남) 맵")]
+        bool crossTowardSouth;
 
         Phase phase = Phase.Briefing;
         bool documentsTaken;
         bool riverCrossed;
+        bool ended;
         float elapsed;
 
         // 결과 통계
@@ -64,6 +79,7 @@ namespace HistoryGame.Missions
             Contact.DocumentsDelivered += OnDelivered;
             EnemyController.AlertStateChanged += OnAlert;
             Unit.Captured += OnCaptured;
+            Unit.CaptureTimedOut += OnCaptureTimedOut;
         }
 
         void OnDisable()
@@ -72,6 +88,7 @@ namespace HistoryGame.Missions
             Contact.DocumentsDelivered -= OnDelivered;
             EnemyController.AlertStateChanged -= OnAlert;
             Unit.Captured -= OnCaptured;
+            Unit.CaptureTimedOut -= OnCaptureTimedOut;
             Time.timeScale = 1f;
         }
 
@@ -90,9 +107,33 @@ namespace HistoryGame.Missions
 
         void OnDelivered(Unit unit)
         {
+            if (ended)
+                return;
             phase = Phase.Result;
             page = 0;
             Time.timeScale = 0f;
+            End(true, MissionEndReason.Delivered, "문서가 신의주의 연락원에게 넘어갔다.");
+        }
+
+        void OnCaptureTimedOut(Unit unit)
+        {
+            if (phase != Phase.Playing)
+                return;
+            // 실패 화면과 시간 멈춤은 지금 HeroHud가 한다. 여기서는 신호만 낸다
+            phase = Phase.Failed;
+            End(false, MissionEndReason.HeroNotRescued, $"{unit.DisplayName}을(를) 제때 구출하지 못했습니다.");
+        }
+
+        /// <summary>끝 신호를 한 번만 낸다</summary>
+        void End(bool success, MissionEndReason reason, string reasonText)
+        {
+            if (ended)
+                return;
+            ended = true;
+            var result = new MissionEnd(success, reason, reasonText, gameObject.scene.name,
+                elapsed, alarms, knockouts, captures, SpyNotebookTaken());
+            Debug.Log($"[MissionDirector] 미션 끝: {result}");
+            Ended?.Invoke(result);
         }
 
         void Update()
@@ -108,6 +149,11 @@ namespace HistoryGame.Missions
                     elapsed += Time.deltaTime;
                     if (!riverCrossed)
                         riverCrossed = AllHeroesCrossed();
+                    if (AllHeroesCaptured())
+                    {
+                        phase = Phase.Failed;
+                        End(false, MissionEndReason.AllHeroesCaptured, "모든 요원이 붙잡혔습니다.");
+                    }
                     break;
 
                 case Phase.Result:
@@ -168,7 +214,23 @@ namespace HistoryGame.Missions
                 if (unit.GetComponent<Hero>() == null)
                     continue;
                 heroes++;
-                if (unit.transform.position.z < riverCrossedZ)
+                float z = unit.transform.position.z;
+                bool crossed = crossTowardSouth ? z <= riverCrossedZ : z >= riverCrossedZ;
+                if (!crossed)
+                    return false;
+            }
+            return heroes > 0;
+        }
+
+        static bool AllHeroesCaptured()
+        {
+            int heroes = 0;
+            foreach (var unit in Unit.All)
+            {
+                if (unit.GetComponent<Hero>() == null)
+                    continue;
+                heroes++;
+                if (!unit.IsCaptured)
                     return false;
             }
             return heroes > 0;

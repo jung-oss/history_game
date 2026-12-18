@@ -178,6 +178,82 @@ namespace HistoryGame.Players
         }
 
         /// <summary>고른 영웅 중 열쇠를 가진 영웅이 잠긴 문을 연다</summary>
+        // ───────── 전달물 (기밀문서): 건네기 · 숨기기 · 꺼내기 ─────────
+
+        const float HandoverRadius = 2.2f;
+
+        /// <summary>
+        /// 전달물 버튼 (키보드 G / 게임패드 ←). 조작 중인 영웅 기준으로 차례로:
+        ///  1. 전달물을 들었고 다른 요원이 붙어 서 있으면 → 건넨다
+        ///  2. 전달물을 들었고 빈 은닉처가 손에 닿으면 → 숨긴다
+        ///  3. 전달물이 없고 은닉처에 전달물이 있으면 → 꺼낸다
+        /// 전달물은 한 번에 한 사람만 든다.
+        /// </summary>
+        public void DeliveryAction()
+        {
+            var me = Focus;
+            if (me == null || me.IsCaptured)
+                return;
+            if (me.GetComponent<Hero>() == null)
+            {
+                ShowMessage("전달물은 요원만 들 수 있습니다");
+                return;
+            }
+
+            if (me.CarriesDocuments)
+            {
+                var partner = NearestOtherHero(me);
+                if (partner != null)
+                {
+                    me.CarriesDocuments = false;
+                    partner.CarriesDocuments = true;
+                    Hero.Announce(partner, $"{me.DisplayName}이(가) {partner.DisplayName}에게 기밀문서를 건넸다");
+                    return;
+                }
+
+                var stash = Stash.NearestInReach(me.transform.position);
+                if (stash != null && !stash.HoldsDocuments)
+                {
+                    me.CarriesDocuments = false;
+                    stash.Put();
+                    Hero.Announce(me, $"{stash.DisplayName}에 기밀문서를 숨겼다 — 누구든 와서 꺼낼 수 있다");
+                    return;
+                }
+
+                ShowMessage("건넬 동료(붙어 서기)나 빈 은닉처가 가까이 없습니다");
+                return;
+            }
+
+            var full = Stash.NearestInReach(me.transform.position);
+            if (full != null && full.HoldsDocuments)
+            {
+                full.Take();
+                me.CarriesDocuments = true;
+                Hero.Announce(me, $"{full.DisplayName}에서 기밀문서를 꺼냈다");
+                return;
+            }
+
+            ShowMessage("들고 있는 전달물이 없습니다");
+        }
+
+        static Unit NearestOtherHero(Unit me)
+        {
+            Unit best = null;
+            float bestDist = HandoverRadius;
+            foreach (var u in Unit.All)
+            {
+                if (u == me || u.IsCaptured || u.GetComponent<Hero>() == null)
+                    continue;
+                float d = FlatDistance(u.transform.position, me.transform.position);
+                if (d <= bestDist)
+                {
+                    bestDist = d;
+                    best = u;
+                }
+            }
+            return best;
+        }
+
         protected bool TryOpenWithKey(Door door)
         {
             foreach (var unit in selected)

@@ -113,6 +113,7 @@ namespace HistoryGame.Players
             EnsureStyles();
             DrawUnitLabels();
             DrawDoorLabels();
+            DrawCheckpointLabels();
             DrawTopMessages();
             DrawHeroPanel();
             if (failed)
@@ -302,7 +303,7 @@ namespace HistoryGame.Players
         static Rect Union(Rect a, Rect b) => Rect.MinMaxRect(
             Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin), Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
 
-        // ───────── 소지품 칸 ─────────
+        // ───────── 아이템 3칸: 전달물 · 소지품 · 도구 (특수기술·아이템 문서 5절) ─────────
 
         struct ItemView
         {
@@ -311,32 +312,61 @@ namespace HistoryGame.Players
             public Color Color;
         }
 
-        readonly List<ItemView> itemViews = new();
+        readonly List<ItemView> deliveryViews = new();
+        readonly List<ItemView> belongingViews = new();
+        readonly List<ItemView> toolViews = new();
 
-        /// <summary>이 플레이어가 지금 조작하는 유닛의 소지품을 능력 판 위에 칸으로 보여 준다</summary>
+        const float ItemSlotW = 84f, ItemSlotH = 40f, ItemGap = 6f, ItemHeaderH = 16f;
+
+        /// <summary>이 플레이어가 지금 조작하는 유닛의 아이템을 능력 판 위에 세 칸 묶음으로 보여 준다</summary>
         Rect DrawItemBar(UnitCommander c, float centerX, float bottomY)
         {
             var unit = c.Focus;
             if (unit == null)
                 return Rect.zero;
 
-            itemViews.Clear();
+            // ① 전달물
+            deliveryViews.Clear();
             if (unit.CarriesDocuments)
-                itemViews.Add(new ItemView { Name = "기밀문서", Detail = "전달물", Color = new Color(1f, 0.82f, 0.35f) });
+                deliveryViews.Add(new ItemView { Name = "기밀문서", Detail = c.UsesGamepad ? "← 건네기·숨기기" : "G 건네기·숨기기", Color = new Color(1f, 0.82f, 0.35f) });
+
+            // ② 소지품 (적에게서 얻은 것)
+            belongingViews.Clear();
             if (unit.Keys > 0)
-                itemViews.Add(new ItemView { Name = "열쇠", Detail = unit.Keys > 1 ? $"× {unit.Keys}" : "잠긴 문", Color = new Color(0.95f, 0.9f, 0.55f) });
-            if (unit.HasPass)
+                belongingViews.Add(new ItemView { Name = "열쇠", Detail = unit.Keys > 1 ? $"× {unit.Keys}" : "잠긴 문", Color = new Color(0.95f, 0.9f, 0.55f) });
+            foreach (Jurisdiction j in System.Enum.GetValues(typeof(Jurisdiction)))
             {
-                int sec = Mathf.CeilToInt(unit.PassTimeLeft);
-                bool low = unit.PassTimeLeft < 10f && Mathf.Repeat(Time.unscaledTime, 0.6f) < 0.3f; // 곧 끝나면 깜빡임
-                itemViews.Add(new ItemView { Name = "통행증", Detail = $"{sec}초", Color = low ? new Color(1f, 0.45f, 0.4f) : new Color(0.55f, 0.95f, 0.6f) });
+                int count = 0;
+                foreach (var pass in unit.Passes)
+                    if (pass.Jurisdiction == j && pass.IsValid)
+                        count++;
+                if (count > 0)
+                    belongingViews.Add(new ItemView { Name = "통행증", Detail = count > 1 ? $"{JurisdictionInfo.Name(j)} × {count}" : JurisdictionInfo.Name(j), Color = JurisdictionInfo.Color(j) });
             }
             if (unit.HasSpyNotebook)
-                itemViews.Add(new ItemView { Name = "밀정 수첩", Detail = "증거", Color = new Color(0.8f, 0.65f, 1f) });
+                belongingViews.Add(new ItemView { Name = "밀정 수첩", Detail = "증거", Color = new Color(0.8f, 0.65f, 1f) });
 
-            const float slotW = 84f, slotH = 40f, gap = 6f, labelW = 54f, h = slotH + 8f;
-            int n = Mathf.Max(1, itemViews.Count);
-            float width = labelW + n * (slotW + gap) + gap;
+            // ③ 도구 (능력이 쓰는 인물 고유 도구와 남은 개수)
+            toolViews.Clear();
+            var hero = unit.GetComponent<Hero>();
+            if (hero != null)
+            {
+                foreach (var ability in hero.Abilities)
+                {
+                    if (ability.ToolName == null)
+                        continue;
+                    string detail = !ability.HasCharges ? "무제한"
+                        : ability.Charges > 0 ? $"{ability.Charges} / {ability.MaxCharges}"
+                        : "없음";
+                    var color = ability.HasCharges && ability.Charges <= 0 ? new Color(0.6f, 0.6f, 0.6f) : new Color(0.7f, 0.85f, 1f);
+                    toolViews.Add(new ItemView { Name = ability.ToolName, Detail = detail, Color = color });
+                }
+            }
+
+            const float labelW = 54f;
+            float w1 = GroupWidth(deliveryViews), w2 = GroupWidth(belongingViews), w3 = GroupWidth(toolViews);
+            float width = labelW + w1 + w2 + w3 + ItemGap * 4f;
+            float h = ItemHeaderH + ItemSlotH + 8f;
             float x = Mathf.Clamp(centerX - width * 0.5f, 0f, Mathf.Max(0f, Screen.width - width));
             var rect = new Rect(x, bottomY - h, width, h);
 
@@ -344,18 +374,41 @@ namespace HistoryGame.Players
             GUI.color = new Color(1f, 1f, 1f, 0.85f);
             GUI.Box(rect, GUIContent.none, box);
             GUI.color = new Color(0.85f, 0.85f, 0.85f);
-            GUI.Label(new Rect(rect.x + 4f, rect.y, labelW, h), $"{unit.DisplayName}\n소지품", small);
+            GUI.Label(new Rect(rect.x + 4f, rect.y, labelW, h), unit.DisplayName, small);
 
-            if (itemViews.Count == 0)
+            float gx = rect.x + labelW + ItemGap;
+            gx = DrawGroup("① 전달물", deliveryViews, gx, rect.y) + ItemGap;
+            gx = DrawGroup("② 소지품", belongingViews, gx, rect.y) + ItemGap;
+            DrawGroup("③ 도구", toolViews, gx, rect.y);
+
+            GUI.color = old;
+            return rect;
+        }
+
+        static float GroupWidth(List<ItemView> views) =>
+            Mathf.Max(1, views.Count) * (ItemSlotW + ItemGap) - ItemGap;
+
+        /// <summary>칸 묶음 하나를 그리고 오른쪽 끝 x를 돌려준다</summary>
+        float DrawGroup(string title, List<ItemView> views, float x, float y)
+        {
+            float width = GroupWidth(views);
+            GUI.color = new Color(0.8f, 0.8f, 0.8f);
+            GUI.Label(new Rect(x, y + 1f, width, ItemHeaderH), title, small);
+
+            float sy = y + ItemHeaderH + 2f;
+            if (views.Count == 0)
             {
-                GUI.color = new Color(1f, 1f, 1f, 0.45f);
-                GUI.Label(new Rect(rect.x + labelW + gap, rect.y + 4f, slotW, slotH), "없음", small);
+                GUI.color = new Color(0f, 0f, 0f, 0.35f);
+                GUI.DrawTexture(new Rect(x, sy, ItemSlotW, ItemSlotH), Texture2D.whiteTexture);
+                GUI.color = new Color(1f, 1f, 1f, 0.4f);
+                GUI.Label(new Rect(x, sy, ItemSlotW, ItemSlotH), "비어 있음", small);
+                return x + width;
             }
-            for (int i = 0; i < itemViews.Count; i++)
-            {
-                var item = itemViews[i];
-                var slot = new Rect(rect.x + labelW + gap + i * (slotW + gap), rect.y + 4f, slotW, slotH);
 
+            for (int i = 0; i < views.Count; i++)
+            {
+                var item = views[i];
+                var slot = new Rect(x + i * (ItemSlotW + ItemGap), sy, ItemSlotW, ItemSlotH);
                 GUI.color = new Color(item.Color.r * 0.35f, item.Color.g * 0.35f, item.Color.b * 0.35f, 0.9f);
                 GUI.DrawTexture(slot, Texture2D.whiteTexture);
                 GUI.color = item.Color;
@@ -364,8 +417,81 @@ namespace HistoryGame.Players
                 GUI.color = Color.white;
                 GUI.Label(new Rect(slot.x + 6f, slot.y + 20f, slot.width - 8f, 18f), item.Detail, small);
             }
+            return x + width;
+        }
+
+        // ───────── 검문소 · 은닉처 표시 ─────────
+
+        void DrawCheckpointLabels()
+        {
+            var old = GUI.color;
+            foreach (var cp in Checkpoint.All)
+            {
+                if (!SplitScreen.WorldToScreen(cp.transform.position + Vector3.up * 2.8f, out var sp))
+                    continue;
+                float x = sp.x, y = Screen.height - sp.y;
+
+                var jc = JurisdictionInfo.Color(cp.Jurisdiction);
+                GUI.color = jc;
+                string head = cp.IsManned ? $"{cp.DisplayName} · {JurisdictionInfo.Name(cp.Jurisdiction)} 관할" : $"{cp.DisplayName} (지키는 사람 없음)";
+                GUI.Label(new Rect(x - 160f, y - 20f, 320f, 20f), head, center);
+
+                if (!cp.IsManned)
+                    continue;
+
+                // 가까이 있는 요원마다: 통과 허가 / 진짜 통행증 / 위조 통행증 위험 3단계
+                float line = y;
+                foreach (var unit in Unit.All)
+                {
+                    if (unit.IsCaptured || unit.GetComponent<Hero>() == null)
+                        continue;
+                    Vector3 d = unit.transform.position - cp.ZoneCenter;
+                    d.y = 0f;
+                    if (d.magnitude > 14f)
+                        continue;
+
+                    string text;
+                    Color color;
+                    if (unit.HasPass)
+                    {
+                        text = $"{unit.DisplayName}: 통과 허가 {Mathf.CeilToInt(unit.PassTimeLeft)}초";
+                        color = new Color(0.55f, 0.95f, 0.6f);
+                    }
+                    else if (unit.HasValidPass(cp.Jurisdiction))
+                    {
+                        text = $"{unit.DisplayName}: 진짜 통행증 있음 — 그냥 지나가면 낸다";
+                        color = new Color(0.55f, 0.95f, 0.6f);
+                    }
+                    else
+                    {
+                        var forged = unit.GetComponent<ForgedPassAbility>();
+                        if (forged != null)
+                        {
+                            int level = ForgedPassAbility.RiskLevel(forged.RiskAt(cp));
+                            text = $"{unit.DisplayName}: 위조 통행증 위험 {ForgedPassAbility.RiskLabel(level)}";
+                            color = level == 0 ? new Color(0.55f, 0.95f, 0.6f) : level == 1 ? new Color(1f, 0.85f, 0.35f) : new Color(1f, 0.4f, 0.35f);
+                        }
+                        else
+                        {
+                            text = $"{unit.DisplayName}: 통행증 없음 — 들어가면 경보";
+                            color = new Color(1f, 0.55f, 0.5f);
+                        }
+                    }
+                    GUI.color = color;
+                    GUI.Label(new Rect(x - 180f, line, 360f, 18f), text, small);
+                    line += 18f;
+                }
+            }
+
+            GUI.color = new Color(0.85f, 0.75f, 0.55f);
+            foreach (var stash in Stash.All)
+            {
+                if (!SplitScreen.WorldToScreen(stash.transform.position + Vector3.up * 1.2f, out var sp))
+                    continue;
+                string text = stash.HoldsDocuments ? $"{stash.DisplayName} · 기밀문서" : stash.DisplayName;
+                GUI.Label(new Rect(sp.x - 80f, Screen.height - sp.y - 10f, 160f, 20f), text, center);
+            }
             GUI.color = old;
-            return rect;
         }
 
         Rect DrawPanelFor(UnitCommander c, float anchorX, bool compact)
@@ -417,7 +543,7 @@ namespace HistoryGame.Players
 
                 string state = targeting ? "대상 고르는 중"
                     : ability.IsActive ? "켜짐 (다시 누르면 끔)"
-                    : usable ? $"기력 {ability.CurrentCost:0}"
+                    : usable ? (ability.HasCharges ? $"기력 {ability.CurrentCost:0} · 남은 {ability.Charges}" : $"기력 {ability.CurrentCost:0}")
                     : reason;
 
                 GUI.color = targeting ? new Color(1f, 0.9f, 0.4f)

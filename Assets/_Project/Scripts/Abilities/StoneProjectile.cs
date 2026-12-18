@@ -1,22 +1,27 @@
+using System;
 using HistoryGame.Enemies;
 using UnityEngine;
 
 namespace HistoryGame.Abilities
 {
     /// <summary>
-    /// 날아가는 돌. 포물선으로 날아가 땅에 떨어지면 소리를 내고(적이 HearNoise), 퍼지는 원을 보여 준다.
+    /// 날아가는 돌. 포물선으로 날아가 땅에 떨어지면 소리를 내고(적이 HearNoise), 소리 고리(NoiseRing)를 띄운다.
     /// 충돌체가 없어 길찾기·클릭·시야에 영향이 없다.
     /// </summary>
     public class StoneProjectile : MonoBehaviour
     {
+        /// <summary>돌을 던졌을 때 (던진 곳, 떨어질 곳, 날아가는 시간 초)</summary>
+        public static event Action<Vector3, Vector3, float> Thrown;
+
+        /// <summary>돌이 떨어져 소리가 났을 때 (떨어진 곳, 소리가 들리는 반지름 m). 소리 고리 크기 = 판정</summary>
+        public static event Action<Vector3, float> Landed;
+
         Vector3 from;
         Vector3 to;
         float flight;
         float radius;
         float age;
         bool landed;
-        Transform ring;
-        Material ringMaterial;
 
         public static void Launch(Vector3 from, Vector3 groundPoint, float flightSeconds, float noiseRadius)
         {
@@ -31,6 +36,7 @@ namespace HistoryGame.Abilities
             stone.to = groundPoint + Vector3.up * 0.12f;
             stone.flight = Mathf.Max(0.1f, flightSeconds);
             stone.radius = noiseRadius;
+            Thrown?.Invoke(from, stone.to, stone.flight);
         }
 
         void Update()
@@ -50,15 +56,6 @@ namespace HistoryGame.Abilities
                 return;
             }
 
-            // 소리가 퍼지는 원 (0.8초)
-            float k = Mathf.Clamp01((age - flight) / 0.8f);
-            if (ring != null)
-            {
-                ring.localScale = new Vector3(radius * 2f * k, 0.01f, radius * 2f * k);
-                if (ringMaterial != null)
-                    ringMaterial.color = new Color(1f, 0.95f, 0.6f, 0.5f * (1f - k));
-            }
-
             if (age > flight + 3f)
                 Destroy(gameObject);
         }
@@ -67,6 +64,7 @@ namespace HistoryGame.Abilities
         {
             landed = true;
             transform.position = to;
+            Landed?.Invoke(to, radius);
 
             foreach (var enemy in EnemyController.All)
             {
@@ -76,29 +74,8 @@ namespace HistoryGame.Abilities
                     enemy.HearNoise(to);
             }
 
-            var ringGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ringGo.name = "NoiseRing";
-            Destroy(ringGo.GetComponent<Collider>());
-            ring = ringGo.transform;
-            ring.position = new Vector3(to.x, to.y - 0.08f, to.z);
-            ring.localScale = Vector3.zero;
-
-            var shader = Shader.Find("Sprites/Default");
-            var renderer = ringGo.GetComponent<Renderer>();
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            if (shader != null)
-            {
-                ringMaterial = new Material(shader);
-                renderer.material = ringMaterial;
-            }
-        }
-
-        void OnDestroy()
-        {
-            if (ring != null)
-                Destroy(ring.gameObject);
-            if (ringMaterial != null)
-                Destroy(ringMaterial);
+            // 소리 판정 표시 (흰 고리, 다 퍼진 크기 = 소리 반지름)
+            NoiseRing.Spawn(to - Vector3.up * 0.12f, radius);
         }
     }
 }
