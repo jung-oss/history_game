@@ -671,10 +671,19 @@ def detail_b(C):
         p.build()
 
 
+def smoke_marker(C, name, x, y, z):
+    """굴뚝 연기 자리 표지 (작은 상자). Unity "아트 입히기"가 숨기고 그 자리에 VFX_Chimney_Smoke를 놓는다"""
+    m = Part(f"VFX_Chimney_Smoke_{name}", C)
+    m.box(x, y, z, 0.1, 0.1, 0.1, mat("M_Marker"))
+    m.build()
+
+
 def build_houses(C):
     house_a(C)
     house_b(C)
     detail_a(C)
     detail_b(C)
+    smoke_marker(C, "HouseA_Kitchen", -25.4, 43.6, H1 + H2 + 1.25)   # 부엌 쇠 연통 끝
+    smoke_marker(C, "HouseA_Kang", -14.9, 46.9, H1 + H2 + 2.85)      # 캉 벽돌 굴뚝 끝
     lamp(C, "HouseADoor", -18.9, 41.5, 2.6, post=False)
     lamp(C, "HouseBDoor", 20.1, 41.5, 2.6, post=False)

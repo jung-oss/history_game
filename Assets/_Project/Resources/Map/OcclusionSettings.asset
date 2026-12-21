@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e57cb5c69b280a149b922f14f8177432, type: 3}
+  m_Name: OcclusionSettings
+  m_EditorClassIdentifier: HistoryGame.Gameplay::HistoryGame.Missions.OcclusionSettings
+  holeRadius: 3.5
+  edgeSoftness: 1
+  minKeep: 0.25
+  depthMargin: 0.6
+  depthFade: 1.5
+  heroPointHeight: 1
+  ditherScale: 1

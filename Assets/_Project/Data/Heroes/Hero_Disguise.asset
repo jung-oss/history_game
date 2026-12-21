@@ -22,3 +22,5 @@ MonoBehaviour:
   maxEnergy: 100
   energyRegenPerSecond: 4
   moveSpeed: 3.5
+  traversals:
+  - 3

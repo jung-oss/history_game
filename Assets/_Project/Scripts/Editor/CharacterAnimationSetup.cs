@@ -14,7 +14,7 @@ namespace HistoryGame.EditorTools
     /// 메뉴: HistoryGame → 애니메이션 → 영웅·적에 3D 모델·동작 적용
     ///
     /// 동작: 대기·걷기·달리기(Kevin Iglesias), 말 걸기(Kevin Talk01),
-    ///       능력·상태 동작 14종(Assets/_Project/Animations/Clips/HG@*.fbx — art_source/characters/anim_clips.py로 만듦)
+    ///       능력·상태 동작 19종(Assets/_Project/Animations/Clips/HG@*.fbx — art_source/characters/anim_clips.py로 만듦)
     ///
     /// 모델 위치 (Blender 생성기 art_source/characters/build_character.py가 만든 FBX.
     /// 나중에 Tripo 등으로 만든 모델을 같은 이름으로 덮어쓰면 그대로 쓰인다)
@@ -53,6 +53,12 @@ namespace HistoryGame.EditorTools
             ("Kneel_Work", true), ("Lockpick", true), ("PickUp", false), ("Carry_Upper", true),
             ("Disguise", false), ("ShowPass", false), ("Bound_Kneel", true),
             ("Enemy_Unconscious", true), ("Enemy_TiedUp", true), ("Enemy_Carried", true),
+            ("Hesitate", false), ("Countersign", false), ("Puzzled", false),
+            ("Frisk", true), ("Frisked", true),
+            // 이동 지점 (TraversalKind 1~6, 7 개구멍은 Crouch_Walk)
+            ("Vault_Low", false), ("Climb_High", false), ("Window", false),
+            ("Ladder", true), ("Hang_Truss", true), ("Rope", true),
+            ("Boost_Give", true), ("Rope_Throw", false), ("Lantern_Sweep", false),
         };
 
         const string ControllerFolder = "Assets/_Project/Animations/Controllers";
@@ -76,6 +82,7 @@ namespace HistoryGame.EditorTools
         static readonly Dictionary<string, string> EnemyModels = new()
         {
             { "Enemy_Constable", "Constable" },
+            { "Enemy_BridgeLantern", "Constable" },          // 철교 등불 보초 (1920 철교 경비) — 순사 모델 + 손등불(실행 때 UnitFxDirector가 듦)
             { "Enemy_MilitaryPolice", "MilitaryPolice" },
             { "Enemy_Spy", "Spy" },
             { "Enemy_CheckpointOfficer", "CheckpointOfficer" },
@@ -100,7 +107,16 @@ namespace HistoryGame.EditorTools
         {
             ("Ally_Boatman", "Boatman"),        // 뱃사공 (MVP 미션)
             ("Ally_1P_Boatman", "Boatman"),     // 뱃사공 (샌드박스)
-            ("Contact", "Contact"),             // 연락원 (MVP 미션 목표)
+            // 신의주 접선 후보 (④, 12-18). 진짜·밀정은 겉모습이 같고 등짐만 다르다 (보따리 / 지게). 옛 Contact는 없어짐.
+            ("Liaison_A", "LiaisonMerchant"),   // 장사꾼 차림의 사내
+            ("Liaison_B", "LiaisonPorter"),     // 지게꾼 차림의 사내
+            // 2순위 NPC (결정 기록 12-18). 실존 인물은 사진 없이 나이·직업·복장으로 만든 [창작] 모델
+            ("NPC_Shaw", "Shaw"),               // 조지 L. 쇼 (이륭양행, 1순위)
+            ("NPC_KimSeongbaek", "KimSeongbaek"), // 김성백 (하얼빈 집주인)
+            ("NPC_YuDongha", "YuDongha"),       // 유동하 (통역·연락, 18세)
+            ("NPC_UDeoksun", "UDeoksun"),       // 우덕순 (연초 행상)
+            ("NPC_JoDoseon", "JoDoseon"),       // 조도선 (러시아어 통역)
+            ("Ally_Coachman", "Coachman"),      // 한인 마부 (협력자, 창작)
             ("NPC_AnJunggeun", "AnJunggeun"),   // 안중근 자리 표지 (하얼빈역, ④)
             ("NPC_Kawakami", "Kawakami"),       // 가와카미 총영사 자리 표지 (하얼빈역, ④)
         };
@@ -122,6 +138,9 @@ namespace HistoryGame.EditorTools
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 return "플레이 중에는 모델을 붙일 수 없습니다.";
+
+            // 유닛 효과·소리 데이터(Resources)도 함께 만들거나 갱신한다
+            UnitFxSetup.EnsureData();
 
             var idle = LoadClip(IdleClipPath, "HumanM@Idle01");
             var walk = LoadClip(WalkClipPath, "HumanM@Walk01_Forward");
@@ -156,7 +175,7 @@ namespace HistoryGame.EditorTools
             var missing = new HashSet<string>();
             var failed = new HashSet<string>();
 
-            foreach (var hero in Object.FindObjectsByType<Hero>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var hero in Object.FindObjectsByType<Hero>(FindObjectsInactive.Include))
             {
                 string key = hero.Data != null && HeroModels.TryGetValue(hero.Data.name, out var k) ? k
                     : HeroModels.TryGetValue(hero.gameObject.name, out var k2) ? k2 : null;
@@ -173,7 +192,7 @@ namespace HistoryGame.EditorTools
             }
 
             AnimatorController dogController = null;
-            foreach (var enemy in Object.FindObjectsByType<EnemyController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var enemy in Object.FindObjectsByType<EnemyController>(FindObjectsInactive.Include))
             {
                 if (enemy.Data != null && AnimalModels.TryGetValue(enemy.Data.name, out var animalKey))
                 {
@@ -202,7 +221,7 @@ namespace HistoryGame.EditorTools
                 done.Add($"{enemy.gameObject.name} ← {key}");
             }
 
-            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
             {
                 var go = t.gameObject;
                 if (go.name == ModelChildName || go.GetComponent<Hero>() != null || go.GetComponent<EnemyController>() != null)
@@ -577,6 +596,7 @@ namespace HistoryGame.EditorTools
             controller.AddParameter(AnimNames.Captured, AnimatorControllerParameterType.Bool);
             controller.AddParameter(AnimNames.Channel, AnimatorControllerParameterType.Int);
             controller.AddParameter(AnimNames.Knocked, AnimatorControllerParameterType.Int);
+            controller.AddParameter(AnimNames.Traverse, AnimatorControllerParameterType.Int);
 
             var sm = controller.layers[0].stateMachine;
 
@@ -633,12 +653,29 @@ namespace HistoryGame.EditorTools
             AddIntState(sm, loco, "KneelWork", Get(clips, "Kneel_Work"), AnimNames.Channel, (int)ChannelAnim.KneelWork);
             AddIntState(sm, loco, "LockpickWork", Get(clips, "Lockpick"), AnimNames.Channel, (int)ChannelAnim.Lockpick);
             AddIntState(sm, loco, "TalkWork", talk, AnimNames.Channel, (int)ChannelAnim.Talk);
+            AddIntState(sm, loco, "FriskWork", Get(clips, "Frisk"), AnimNames.Channel, (int)ChannelAnim.Frisk);
+            AddIntState(sm, loco, "FriskedPose", Get(clips, "Frisked"), AnimNames.Channel, (int)ChannelAnim.Frisked);
+            AddIntState(sm, loco, "BoostGive", Get(clips, "Boost_Give"), AnimNames.Channel, (int)ChannelAnim.Boost);
+            AddIntState(sm, loco, "RopeThrowWork", Get(clips, "Rope_Throw"), AnimNames.Channel, (int)ChannelAnim.RopeThrow);
+
+            // 이동 지점 (번호 = TraversalKind). 값이 그 번호인 동안 그 동작 — ②의 이동 규칙이 UnitAnimator.SetTraversal로 넣는다
+            AddIntState(sm, loco, "Trav_LowWall", Get(clips, "Vault_Low"), AnimNames.Traverse, (int)TraversalKind.LowWall);
+            AddIntState(sm, loco, "Trav_HighWall", Get(clips, "Climb_High"), AnimNames.Traverse, (int)TraversalKind.HighWall);
+            AddIntState(sm, loco, "Trav_Window", Get(clips, "Window"), AnimNames.Traverse, (int)TraversalKind.Window);
+            AddIntState(sm, loco, "Trav_Ladder", Get(clips, "Ladder"), AnimNames.Traverse, (int)TraversalKind.Ladder);
+            AddIntState(sm, loco, "Trav_TrussHang", Get(clips, "Hang_Truss"), AnimNames.Traverse, (int)TraversalKind.TrussHang);
+            AddIntState(sm, loco, "Trav_Rope", Get(clips, "Rope"), AnimNames.Traverse, (int)TraversalKind.Rope);
+            AddIntState(sm, loco, "Trav_DogHole", Get(clips, "Crouch_Walk"), AnimNames.Traverse, (int)TraversalKind.DogHole);
 
             AddOneShot(controller, sm, loco, AnimNames.Throw, Get(clips, "Throw"));
             AddOneShot(controller, sm, loco, AnimNames.Strike, Get(clips, "Strike"));
             AddOneShot(controller, sm, loco, AnimNames.PickUp, Get(clips, "PickUp"));
             AddOneShot(controller, sm, loco, AnimNames.Disguise, Get(clips, "Disguise"));
             AddOneShot(controller, sm, loco, AnimNames.ShowPass, Get(clips, "ShowPass"));
+            AddOneShot(controller, sm, loco, AnimNames.Hesitate, Get(clips, "Hesitate"), 0.95f);
+            AddOneShot(controller, sm, loco, AnimNames.Countersign, Get(clips, "Countersign"), 0.95f);
+            AddOneShot(controller, sm, loco, AnimNames.LanternSweep, Get(clips, "Lantern_Sweep"), 0.97f);
+            AddOneShot(controller, sm, loco, AnimNames.Puzzled, Get(clips, "Puzzled"), 0.95f);
             AddOneShot(controller, sm, loco, AnimNames.Talk, talk, 0.5f);
 
             // 업기 상체 레이어

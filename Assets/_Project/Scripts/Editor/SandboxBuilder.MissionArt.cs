@@ -101,7 +101,7 @@ namespace HistoryGame.EditorTools
         [MenuItem("HistoryGame/5단계b - 안동 1920 아트 입히기")]
         public static void DressMissionAndong1920() =>
             DressMission($"{MissionFolder}/Mission_Andong1920.unity", AndongArtFbxPath, AndongArtRootName,
-                "5단계 - 미션 맵 만들기 (안동 1920)", SetDressedNightLighting);
+                "5단계 - 미션 맵 만들기 (안동 1920)", SetDressedNightLighting, BuildAndongEnvironmentFx);
 
         [MenuItem("HistoryGame/6단계b - 하얼빈역 아트 입히기")]
         public static void DressHarbinStation1909() =>
@@ -111,7 +111,7 @@ namespace HistoryGame.EditorTools
 
         /// <summary>맵 공용: 씬을 열고 FBX를 얹고 회색 상자를 숨기고 NavMesh를 다시 굽는다</summary>
         static void DressMission(string scenePath, string fbxPath, string rootName, string buildMenuName,
-            System.Action lighting)
+            System.Action lighting, System.Action extras = null)
         {
             if (!CanBuild())
             {
@@ -140,6 +140,7 @@ namespace HistoryGame.EditorTools
             }
 
             // 이전에 입힌 아트 지우기
+            ClearEnvFx();   // 환경 효과도 새로 (SandboxBuilder.EnvironmentFx.cs)
             var old = GameObject.Find(rootName);
             if (old != null)
                 Object.DestroyImmediate(old);
@@ -153,11 +154,22 @@ namespace HistoryGame.EditorTools
                 return;
             }
 
-            int solids = 0, cutaways = 0, lamps = 0;
+            int solids = 0, cutaways = 0, lamps = 0, smokes = 0;
             foreach (var r in art.GetComponentsInChildren<MeshRenderer>(true))
             {
                 var go = r.gameObject;
                 string n = go.name;
+                if (n.StartsWith("VFX_"))
+                {
+                    // Blender 효과 자리 표지 (작은 상자): 숨기고 그 자리에 효과를 놓는다
+                    r.enabled = false;
+                    if (n.StartsWith("VFX_Chimney_Smoke"))
+                    {
+                        AddChimneySmoke(n, r.bounds.center);
+                        smokes++;
+                    }
+                    continue;
+                }
                 if (n.StartsWith("Axis_"))
                 {
                     go.SetActive(false);
@@ -187,6 +199,7 @@ namespace HistoryGame.EditorTools
                 if (n.StartsWith("Lamp_"))
                 {
                     AddLampLight(go.transform, r.bounds.center);
+                    AddLampGlow(go.transform, r.bounds.center);
                     lamps++;
                 }
             }
@@ -194,6 +207,7 @@ namespace HistoryGame.EditorTools
             HideGrayBox();
             RebakeMissionNavMesh(scenePath);
             lighting?.Invoke();
+            extras?.Invoke();
             // ③ 요청(12-16): 영웅·적 캡슐에 3D 모델·동작 붙이기
             HistoryGame.EditorTools.CharacterAnimationSetup.ApplyToOpenScene();
             AttachOutlinesToOpenScene();   // 건물 가림 처리 1단계 B
@@ -202,7 +216,7 @@ namespace HistoryGame.EditorTools
             EditorSceneManager.SaveScene(scene);
             Debug.Log($"[아트 입히기] {axisReport} / 충돌 {solids}, 잘라 보기 {cutaways}, 등불 {lamps}");
             EditorUtility.DisplayDialog("완료",
-                $"아트를 입혔습니다.\n충돌 건물·더미 {solids}개, 잘라 보기 {cutaways}개, 등불 {lamps}개.\n\n" +
+                $"아트를 입혔습니다.\n충돌 건물·더미 {solids}개, 잘라 보기 {cutaways}개, 등불 {lamps}개, 굴뚝 연기 {smokes}개.\n\n" +
                 "Play ▶ 로 그 맵 가이드의 체크리스트를 다시 확인하세요.\n" +
                 $"맵을 \"{buildMenuName}\"로 다시 만들면 아트가 빠지므로 이 메뉴를 한 번 더 실행합니다.", "확인");
         }

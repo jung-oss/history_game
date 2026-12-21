@@ -17,7 +17,8 @@ namespace HistoryGame.Enemies
         Distracted,  // 대화 중: 변장 요원에게 말이 붙잡혀 그쪽만 본다
         Reviving,    // 동료 구하기: 쓰러지거나 묶인 동료를 보고 달려가 풀어 준다
         Unconscious, // 기절: 아무것도 못 본다. 시간이 지나면 깨어나 수색
-        TiedUp       // 포박: 스스로는 못 일어난다. 다른 적이 발견하면 풀어 준다
+        TiedUp,      // 포박: 스스로는 못 일어난다. 다른 적이 발견하면 풀어 준다
+        Confined     // 갇힘 (동물만): 개집에 갇혀 아무것도 못 보고 못 듣는다. 끝까지 그대로 (번호 8 — 끝에만 더함)
     }
 
     /// <summary>포박한 적을 뒤지면 나오는 물건</summary>
@@ -56,6 +57,18 @@ namespace HistoryGame.Enemies
         /// </summary>
         public static event Action<EnemyController, Vector3, float> Barked;
 
+        /// <summary>순찰 경로 끝에서 몸을 돌려 비추기 시작 (적, 각도, 초) — 철교 등불 보초 등 (EnemyData.endSweepDegrees)</summary>
+        public static event Action<EnemyController, float, float> SweepStarted;
+
+        /// <summary>몸수색을 하러 요원에게 다가가기 시작했을 때 (경비, 요원). 그동안 동료에게 물건을 건넬 수 있다</summary>
+        public static event Action<EnemyController, Unit> FriskApproaching;
+
+        /// <summary>몸수색 검사를 시작했을 때 (경비, 요원, 검사 시간 초) → ③ 몸수색 동작, ⑤ 진행 표시</summary>
+        public static event Action<EnemyController, Unit, float> FriskStarted;
+
+        /// <summary>몸수색이 끝났을 때 (경비, 요원, 결과)</summary>
+        public static event Action<EnemyController, Unit, FriskResult> FriskEnded;
+
         /// <summary>지금 경보(Alarm) 중인 적의 수. 0이면 경보가 아니다</summary>
         public static int AlarmCount
         {
@@ -70,6 +83,9 @@ namespace HistoryGame.Enemies
         }
 
         [SerializeField] EnemyData data;
+
+        [SerializeField, Tooltip("동물만: 처음 자리에서 이 거리(m) 밖으로 나가지 않는다 (마당 경계). 0이면 제한 없음. ④가 맵 빌더에서 정한다")]
+        float leashRadius;
 
         [SerializeField, Tooltip("비워 두면 제자리를 지키는 보초가 된다")]
         PatrolRoute route;
@@ -97,11 +113,29 @@ namespace HistoryGame.Enemies
         int waypointIndex;
         int waypointDirection = 1;
         float waitTimer;
+        bool arrivalHandled;     // 이번 순찰 지점에 닿았을 때 할 일(돌려 비추기)을 정했는가
+        float sweepDegreesLeft;  // 돌려 비추기로 남은 각도
         Quaternion homeRotation;
         Vector3 homePosition;
         float footOffset = -1f;
         Transform distractor;
         float barkTimer;
+        DogFoodBait bait;
+        bool baitReached;
+
+        // 몸수색
+        Unit friskTarget;
+        bool friskChecking;
+        float friskTimer;
+        Vector3 friskStartPosition;
+        Vector3 friskDestination;
+        readonly Dictionary<Unit, float> friskCooldownUntil = new();
+
+        /// <summary>지금 몸수색하러 가거나 검사하는 요원 (없으면 null)</summary>
+        public Unit FriskTarget => friskTarget;
+
+        /// <summary>몸수색 검사 중인가 (다가가는 중이 아니라 손으로 검사하는 중)</summary>
+        public bool IsFrisking => friskTarget != null && friskChecking;
 
         // 동료 구하기
         EnemyController reviveTarget;
@@ -115,10 +149,16 @@ namespace HistoryGame.Enemies
         public Unit SeenUnit => seenUnit;
 
         /// <summary>깨어 있는가 (기절·포박이 아님)</summary>
-        public bool IsConscious => State != AlertState.Unconscious && State != AlertState.TiedUp;
+        public bool IsConscious => State != AlertState.Unconscious && State != AlertState.TiedUp && State != AlertState.Confined;
+
+        /// <summary>먹이를 먹고 있는가 (동물). 먹는 동안은 보지도 듣지도 못한다</summary>
+        public bool IsEating => bait != null && State == AlertState.Distracted && baitReached;
+
+        /// <summary>지금 끌려가거나 먹고 있는 먹이 (없으면 null)</summary>
+        public DogFoodBait Bait => bait;
 
         /// <summary>쓰러져 있는가 (기절 또는 포박)</summary>
-        public bool IsDown => !IsConscious;
+        public bool IsDown => State == AlertState.Unconscious || State == AlertState.TiedUp; // 갇힌 개는 쓰러진 동료가 아니다
 
         /// <summary>요원이 업어 옮기는 중인가</summary>
         public bool IsCarried { get; private set; }
@@ -146,6 +186,8 @@ namespace HistoryGame.Enemies
         void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
+            // 적은 TraversalRules.enemiesCan에 없는 이동 지점(담·창문 등)을 길찾기에서 뺀다
+            agent.areaMask = TraversalRules.Current.EnemyMask(agent.areaMask);
             bodyCollider = GetComponent<Collider>();
             homePosition = transform.position;
             homeRotation = transform.rotation;
@@ -171,7 +213,7 @@ namespace HistoryGame.Enemies
         {
             float dt = Time.deltaTime;
 
-            if (State == AlertState.TiedUp)
+            if (State == AlertState.TiedUp || State == AlertState.Confined)
                 return;
 
             if (State == AlertState.Unconscious)
@@ -182,8 +224,14 @@ namespace HistoryGame.Enemies
                 return;
             }
 
-            seenUnit = FindBestVisibleUnit(out float rate);
-            if (seenUnit != null)
+            // 먹이를 먹는 동안은 아무것도 보지 못한다
+            float rate = 0f;
+            seenUnit = IsEating ? null : FindBestVisibleUnit(out rate);
+            if (friskTarget != null)
+            {
+                // 몸수색 중에는 그 사람에게만 집중한다: 경계도가 오르내리지 않는다
+            }
+            else if (seenUnit != null)
             {
                 lastKnownPosition = seenUnit.transform.position;
                 spottedUnit = seenUnit;
@@ -263,7 +311,7 @@ namespace HistoryGame.Enemies
             {
                 lastKnownPosition = target.transform.position;
                 spottedUnit = target;
-                target.SetDisguised(false);
+                target.BlowDisguise(); // 변장이 들통남 (감시 카드 변장 칸)
             }
             Awareness = 1f;
             EnterState(AlertState.Alarm);
@@ -317,12 +365,47 @@ namespace HistoryGame.Enemies
         /// </summary>
         public void HearNoise(Vector3 point)
         {
-            if (!IsConscious || State == AlertState.Alarm || State == AlertState.Reviving)
+            if (!IsConscious || IsEating || State == AlertState.Alarm || State == AlertState.Reviving)
                 return;
             lastKnownPosition = point;
             spottedUnit = null;
             Awareness = Mathf.Max(Awareness, 0.35f);
             EnterState(AlertState.Search);
+        }
+
+        /// <summary>
+        /// 요원의 발소리를 들었다 (FootstepNoise). 소리 난 쪽을 돌아보고(의심), 수색 중이면 그쪽으로 간다.
+        /// 경계도는 awarenessCap까지만 오른다 — 소리만으로는 경보가 되지 않는다.
+        /// 변장한 요원의 발소리는 변장을 알아보는 적(밀정·개)만 수상하게 여긴다.
+        /// </summary>
+        public void HearFootstep(Unit unit, Vector3 point, float awarenessGain, float awarenessCap)
+        {
+            if (!IsConscious || IsEating || State == AlertState.Alarm || State == AlertState.Reviving)
+                return;
+            if (unit != null && unit.IsDisguised && !data.seesThroughDisguise)
+                return;
+
+            lastKnownPosition = point;
+            spottedUnit = unit;
+            if (Awareness < awarenessCap)
+                Awareness = Mathf.Min(awarenessCap, Awareness + awarenessGain);
+
+            switch (State)
+            {
+                case AlertState.Patrol:
+                case AlertState.Distracted:
+                    EnterState(AlertState.Suspicious);
+                    break;
+                case AlertState.Suspicious:
+                    stateTimer = 0f; // 계속 들리면 계속 그쪽을 본다
+                    break;
+                case AlertState.Search:
+                    // 새 소리 난 곳으로 다시 간다 (단계는 그대로라 신호는 다시 나가지 않음)
+                    searchArrived = false;
+                    stateTimer = 0f;
+                    MoveTo(point, data.investigateSpeed);
+                    break;
+            }
         }
 
         /// <summary>
@@ -389,10 +472,32 @@ namespace HistoryGame.Enemies
 
             if (Arrived())
             {
+                if (!arrivalHandled)
+                {
+                    arrivalHandled = true;
+                    if (data.endSweepDegrees > 0f && IsRouteEnd())
+                    {
+                        sweepDegreesLeft = data.endSweepDegrees;
+                        StopMoving();
+                        SweepStarted?.Invoke(this, data.endSweepDegrees, data.endSweepSeconds);
+                    }
+                }
+
+                // 경로 끝: 몸을 돌려 비춘다 (다 돌 때까지 멈춤 시간은 세지 않음)
+                if (sweepDegreesLeft > 0f)
+                {
+                    float speed = data.endSweepDegrees / Mathf.Max(0.1f, data.endSweepSeconds);
+                    float step = Mathf.Min(sweepDegreesLeft, speed * dt);
+                    transform.Rotate(0f, step, 0f, Space.World);
+                    sweepDegreesLeft -= step;
+                    return;
+                }
+
                 waitTimer += dt;
                 if (waitTimer >= route.WaitSeconds)
                 {
                     waitTimer = 0f;
+                    arrivalHandled = false;
                     waypointIndex = route.Next(waypointIndex, ref waypointDirection);
                     MoveTo(route.GetPoint(waypointIndex), data.patrolSpeed);
                 }
@@ -401,6 +506,19 @@ namespace HistoryGame.Enemies
 
         void UpdateSuspicious(float dt)
         {
+            if (friskTarget != null)
+            {
+                UpdateFrisk(dt);
+                return;
+            }
+
+            // 변장한 사람이 수상해 보이면 경보 대신 다가가 몸수색한다 (결정 기록 12-18)
+            if (seenUnit != null && Awareness < 1f && CanFrisk(seenUnit, false))
+            {
+                BeginFrisk(seenUnit);
+                return;
+            }
+
             StopMoving();
             FaceTowards(lastKnownPosition, dt);
 
@@ -468,6 +586,7 @@ namespace HistoryGame.Enemies
 
                 if (!IsAnimal && FlatDistance(seenUnit.transform.position) <= data.captureDistance)
                 {
+                    BodySearch.Apply(seenUnit, null); // 붙잡으며 몸수색: 암호문+격자판이면 격자판을 빼앗음
                     seenUnit.Capture();
                     seenUnit = null;
                     EnterState(AlertState.Search);
@@ -522,8 +641,222 @@ namespace HistoryGame.Enemies
             Barked?.Invoke(this, here, data.barkRadius);
         }
 
+        // ───────── 몸수색 (결정 기록 12-18) ─────────
+
+        /// <summary>
+        /// 이 요원을 몸수색할 수 있는가. forced = 검문소처럼 변장 여부와 상관없이 하는 몸수색.
+        /// 동물·밀정(변장을 꿰뚫어 봄 → 몸수색 대신 경보)은 하지 않는다.
+        /// </summary>
+        public bool CanFrisk(Unit unit, bool forced)
+        {
+            if (unit == null || unit.IsCaptured || IsAnimal || !IsConscious || data.seesThroughDisguise)
+                return false;
+            if (friskTarget != null || State == AlertState.Alarm || State == AlertState.Reviving)
+                return false;
+            if (friskCooldownUntil.TryGetValue(unit, out float until) && Time.time < until)
+                return false;
+            if (!forced && SpycraftRules.Current.friskOnlyDisguised && !unit.IsDisguised)
+                return false;
+            return true;
+        }
+
+        /// <summary>몸수색을 시작한다 (다가간 뒤 검사). 검문소는 forced로 부른다. 시작했으면 true</summary>
+        public bool BeginFrisk(Unit unit, bool forced = false)
+        {
+            if (!CanFrisk(unit, forced))
+                return false;
+            if (State != AlertState.Suspicious)
+                EnterState(AlertState.Suspicious);
+            friskTarget = unit;
+            friskChecking = false;
+            spottedUnit = unit;
+            lastKnownPosition = unit.transform.position;
+            friskDestination = unit.transform.position;
+            MoveTo(friskDestination, data.investigateSpeed);
+            FriskApproaching?.Invoke(this, unit);
+            Hero.Announce(unit, $"{data.displayName}이(가) 다가온다 — 몸수색하려는 것 같다");
+            return true;
+        }
+
+        void UpdateFrisk(float dt)
+        {
+            var rules = SpycraftRules.Current;
+            var target = friskTarget;
+            if (target == null || target.IsCaptured || !target.isActiveAndEnabled)
+            {
+                EndFrisk(FriskResult.Clean);
+                EnterState(AlertState.Patrol);
+                return;
+            }
+
+            Vector3 targetPos = target.transform.position;
+            lastKnownPosition = targetPos;
+
+            if (!friskChecking)
+            {
+                // 다가가는 중: 요원이 너무 멀어지면 그만두고 수색
+                if (FlatDistance(targetPos) > rules.friskGiveUpDistance)
+                {
+                    EndFrisk(FriskResult.Fled);
+                    EnterState(AlertState.Search);
+                    return;
+                }
+                if ((targetPos - friskDestination).sqrMagnitude > 0.25f)
+                {
+                    friskDestination = targetPos;
+                    MoveTo(friskDestination, data.investigateSpeed);
+                }
+                FaceTowards(targetPos, dt);
+                if (FlatDistance(targetPos) <= rules.friskReachDistance)
+                {
+                    friskChecking = true;
+                    friskTimer = rules.friskSeconds;
+                    friskStartPosition = targetPos;
+                    StopMoving();
+                    target.Stop();
+                    var hero = target.GetComponent<Hero>();
+                    if (hero != null)
+                        hero.CancelActions();
+                    FriskStarted?.Invoke(this, target, rules.friskSeconds);
+                    Hero.Announce(target, $"몸수색 — {rules.friskSeconds:0}초 동안 움직이지 마세요 (달아나면 경보)");
+                }
+                return;
+            }
+
+            // 검사 중: 달아나면 경보
+            StopMoving();
+            FaceTowards(targetPos, dt);
+            Vector3 moved = targetPos - friskStartPosition;
+            moved.y = 0f;
+            if (moved.magnitude > rules.friskFleeDistance)
+            {
+                EndFrisk(FriskResult.Fled);
+                RaiseAlarm(target);
+                return;
+            }
+
+            friskTimer -= dt;
+            if (friskTimer > 0f)
+                return;
+
+            bool found = BodySearch.Apply(target, null);
+            friskCooldownUntil[target] = Time.time + rules.friskCooldownSeconds;
+            EndFrisk(found ? FriskResult.Found : FriskResult.Clean);
+            if (found)
+            {
+                SuspectUnit(target); // 의심 최대 (수색 단계로 쫓음)
+            }
+            else
+            {
+                Hero.Announce(target, "몸수색이 끝났다 — 아무것도 나오지 않았다");
+                Awareness = 0f;
+                EnterState(AlertState.Patrol);
+            }
+        }
+
+        void EndFrisk(FriskResult result)
+        {
+            var target = friskTarget;
+            if (target == null && result != FriskResult.Fled)
+                return;
+            friskTarget = null;
+            friskChecking = false;
+            if (target != null)
+            {
+                friskCooldownUntil[target] = Mathf.Max(
+                    friskCooldownUntil.TryGetValue(target, out float t) ? t : 0f,
+                    Time.time + SpycraftRules.Current.friskCooldownSeconds);
+            }
+            FriskEnded?.Invoke(this, target, result);
+        }
+
+        // ───────── 개 먹이·개집 (동물만) ─────────
+
+        /// <summary>
+        /// 먹이에 끌려간다 (DogFoodBait가 부른다). 동물이고 깨어 있고 경계 반지름 안이면 true.
+        /// 가는 동안은 보고 듣는다(요원이 보이면 먹이를 두고 의심). 먹기 시작하면 보지도 듣지도 못한다.
+        /// </summary>
+        public bool LureTo(DogFoodBait food)
+        {
+            if (!IsAnimal || !IsConscious || food == null || bait != null)
+                return false;
+            if (leashRadius > 0f && FlatDistanceFrom(homePosition, food.transform.position) > leashRadius + 0.5f)
+                return false; // 마당 밖 먹이는 못 간다
+            bait = food;
+            baitReached = false;
+            seenUnit = null;
+            Awareness = 0f;
+            EnterState(AlertState.Distracted);
+            MoveTo(food.transform.position, data.investigateSpeed);
+            return true;
+        }
+
+        /// <summary>개집에 가둔다 (DogKennel이 부른다). 끝까지 그대로</summary>
+        public void Confine()
+        {
+            if (!IsAnimal)
+                return;
+            if (bait != null)
+                bait.Finish();
+            bait = null;
+            StopMoving();
+            agent.enabled = false;
+            EnterState(AlertState.Confined);
+        }
+
+        void UpdateEating(float dt)
+        {
+            if (bait == null)
+            {
+                EnterState(AlertState.Patrol);
+                return;
+            }
+
+            if (!baitReached)
+            {
+                if (seenUnit != null) // 가는 길에 요원을 봤다 → 먹이는 두고 의심
+                {
+                    bait.Release(this);
+                    bait = null;
+                    EnterState(AlertState.Suspicious);
+                    return;
+                }
+                if (FlatDistance(bait.transform.position) <= 1.0f || Arrived())
+                {
+                    baitReached = true;
+                    stateTimer = StealthRules.Current.baitEatSeconds;
+                    StopMoving();
+                    bait.StartEating(this);
+                }
+                return;
+            }
+
+            StopMoving();
+            FaceTowards(bait.transform.position, dt);
+            stateTimer -= dt;
+            if (stateTimer <= 0f)
+            {
+                bait.Finish();
+                bait = null;
+                EnterState(AlertState.Patrol);
+            }
+        }
+
+        static float FlatDistanceFrom(Vector3 a, Vector3 b)
+        {
+            Vector3 d = b - a;
+            d.y = 0f;
+            return d.magnitude;
+        }
+
         void UpdateDistracted(float dt)
         {
+            if (bait != null)
+            {
+                UpdateEating(dt);
+                return;
+            }
+
             // 대화 중에도 다른 요원이 눈앞에 보이면 의심한다
             if (seenUnit != null)
             {
@@ -597,6 +930,17 @@ namespace HistoryGame.Enemies
 
         void EnterState(AlertState next)
         {
+            // 몸수색 중에 다른 단계로 바뀌면 몸수색은 끊긴다 (경보·기절 등)
+            if (next != AlertState.Suspicious && friskTarget != null)
+                EndFrisk(FriskResult.Interrupted);
+
+            // 먹이에 끌려가던 개가 다른 일로 바뀌면 먹이를 놓아준다 (다른 개가 올 수 있게)
+            if (next != AlertState.Distracted && bait != null)
+            {
+                bait.Release(this);
+                bait = null;
+            }
+
             if (State == AlertState.Reviving && next != AlertState.Reviving)
             {
                 if (reviveTarget != null && reviveTarget.claimedBy == this)
@@ -612,6 +956,8 @@ namespace HistoryGame.Enemies
             {
                 case AlertState.Patrol:
                     waitTimer = 0f;
+                    arrivalHandled = false;
+                    sweepDegreesLeft = 0f;
                     distractor = null;
                     spottedUnit = null;
                     if (route != null && route.Count > 0)
@@ -629,6 +975,9 @@ namespace HistoryGame.Enemies
                     break;
 
                 case AlertState.Alarm:
+                    // 경보가 되면 알아챈 요원의 변장은 들통난다 (밀정이 꿰뚫어 본 경우 등. RaiseAlarm과 같음)
+                    if (spottedUnit != null && !IsAnimal)
+                        spottedUnit.BlowDisguise();
                     if (IsAnimal)
                         StopMoving(); // 짖기는 아래 신호를 보낸 뒤에 (Bark)
                     else
@@ -755,7 +1104,16 @@ namespace HistoryGame.Enemies
                 return 0f;
 
             float seconds = distance <= data.nearDistance ? data.nearDetectSeconds : data.farDetectSeconds;
-            return detectability / Mathf.Max(0.05f, seconds);
+            float rate = detectability / Mathf.Max(0.05f, seconds);
+
+            // 감시 카드 인상착의 칸: 신분 간파 적은 더 빨리 알아본다 (하얼빈부터. MVP는 배율 1)
+            if (data.seesThroughDisguise && SpycraftRules.Current.effectsEnabled)
+            {
+                var card = unit.GetComponent<SurveillanceCard>();
+                if (card != null)
+                    rate *= card.SuspicionMultiplier(data);
+            }
+            return rate;
         }
 
         /// <summary>쓰러진 동료 중 보이는 것 (다른 적이 이미 구하러 가는 중이면 제외)</summary>
@@ -807,6 +1165,14 @@ namespace HistoryGame.Enemies
         {
             if (!agent.enabled || !agent.isOnNavMesh)
                 return;
+            // 동물은 마당 경계(leashRadius) 밖으로 나가지 않는다: 목적지를 경계 안으로 당긴다
+            if (IsAnimal && leashRadius > 0f)
+            {
+                Vector3 off = destination - homePosition;
+                off.y = 0f;
+                if (off.magnitude > leashRadius)
+                    destination = homePosition + off.normalized * leashRadius + Vector3.up * (destination.y - homePosition.y);
+            }
             agent.speed = speed;
             agent.isStopped = false;
             agent.SetDestination(destination);
@@ -816,6 +1182,16 @@ namespace HistoryGame.Enemies
         {
             if (agent.enabled && agent.isOnNavMesh)
                 agent.isStopped = true;
+        }
+
+        /// <summary>지금 순찰 지점이 경로의 끝인가 (왕복 경로는 처음·마지막, 도는 경로는 첫 지점)</summary>
+        bool IsRouteEnd()
+        {
+            if (route == null || route.Count == 0)
+                return false;
+            if (route.Loop)
+                return waypointIndex == 0;
+            return waypointIndex == 0 || waypointIndex == route.Count - 1;
         }
 
         bool Arrived()
@@ -862,13 +1238,16 @@ namespace HistoryGame.Enemies
             string label = State switch
             {
                 AlertState.Patrol => data.displayName,
+                AlertState.Suspicious when friskTarget != null => friskChecking ? "몸수색 중" : "몸수색하러 감",
                 AlertState.Suspicious => "?",
                 AlertState.Search => "수색 중",
                 AlertState.Alarm => "!",
+                AlertState.Distracted when bait != null => baitReached ? "먹는 중" : "먹이 냄새",
                 AlertState.Distracted => "대화 중",
                 AlertState.Reviving => reviveArrived ? "동료 푸는 중" : "동료 발견!",
                 AlertState.Unconscious => $"기절 {Mathf.CeilToInt(stateTimer)}",
                 AlertState.TiedUp => CanBeSearched ? "포박됨 (뒤지기 가능)" : "포박됨",
+                AlertState.Confined => "갇힘",
                 _ => ""
             };
 

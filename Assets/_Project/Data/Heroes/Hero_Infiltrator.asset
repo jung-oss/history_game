@@ -23,3 +23,9 @@ MonoBehaviour:
   maxEnergy: 100
   energyRegenPerSecond: 4
   moveSpeed: 3.8
+  traversals:
+  - 2
+  - 3
+  - 5
+  boostSeconds: 1
+  canHangRope: 1

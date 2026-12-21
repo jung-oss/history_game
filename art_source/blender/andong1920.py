@@ -268,6 +268,9 @@ for wy in (42, 46, 50):
 up.hip(0, 46, 6.85, 16.4, 12.4, 2.4, mat("M_RoofTile"), over=0.45)
 up.box(0, 46 - 6.35, 3.2, 3.0, 0.08, 0.7, mat("M_WoodDark"))             # 정면 한자 현판 자리 (怡隆洋行, 가상 문안)
 up.box(4.5, 48, 8.4, 0.6, 0.6, 1.5, mat("M_GreyBrickDark"))              # 굴뚝
+_sm = Part("VFX_Chimney_Smoke_Iryung", C_ANDONG)                        # 굴뚝 연기 자리 표지 (Unity가 숨기고 연기를 놓음)
+_sm.box(4.5, 48, 9.95, 0.1, 0.1, 0.1, mat("M_Marker"))
+_sm.build()
 up.build()
 
 # ── 거리 둘레 상가 (K6). 북쪽 줄은 이륭양행 뒤, 동·서 끝은 길을 막지 않는 자리 ──
@@ -286,9 +289,20 @@ for (bx, by, sx, sy) in ((0, 58, 16.5, 0.4), (-8, 55, 0.4, 6), (8, 53, 0.4, 2), 
 for gy in (53.95, 56.05):                                                 # 쪽문 기둥
     yd.box(8, gy, 0, 0.5, 0.3, 2.5, mat("M_WoodDark"))
 yd.box(8.9, 54.4, 0, 0.06, 1.0, 1.9, mat("M_WoodPlank"), 0.4)            # 열린 쪽문 (바깥으로)
-yd.box(-6.5, 57, 0, 1.4, 1.2, 1.0, mat("M_Wood"))                        # 개집
-yd.gable(-6.5, 57, 1.0, 1.4, 1.2, 0.45, mat("M_WoodDark"), along="y", over=0.1)
-yd.box(-6.5, 56.38, 0.05, 0.5, 0.04, 0.6, mat("M_Window_Dark"))         # 개집 입구
+# 개 우리 (12-18, 회색 상자 IryungYard_Pen_*): 마당 북서쪽 모서리, 동·남 1m 나무 울타리, 남쪽 문 x -7.2~-5.6 (열어 둠)
+yd.box(-7.35, 57.4, 0, 0.9, 0.8, 0.7, mat("M_Wood"))                    # 개집 (우리 안 구석)
+yd.gable(-7.35, 57.4, 0.7, 0.9, 0.8, 0.3, mat("M_WoodDark"), along="y", over=0.08)
+yd.box(-6.89, 57.4, 0.05, 0.04, 0.4, 0.45, mat("M_Window_Dark"))       # 개집 입구 (동쪽)
+yd.box(-6.3, 56.9, 0.005, 2.2, 1.6, 0.02, mat("M_Straw"))               # 깔짚
+for (x0_, y0_, x1_, y1_) in ((-4.8, 55.6, -4.8, 58.0), (-8.0, 55.6, -7.2, 55.6), (-5.6, 55.6, -4.8, 55.6)):
+    L = max(abs(x1_ - x0_), abs(y1_ - y0_))
+    n = max(1, int(L / 0.6))
+    for i in range(n + 1):
+        t = i / n
+        yd.box(x0_ + (x1_ - x0_) * t, y0_ + (y1_ - y0_) * t, 0, 0.1, 0.1, 1.05, mat("M_WoodDark"))   # 기둥
+    for zz in (0.4, 0.85):
+        yd.beam((x0_, y0_, zz), (x1_, y1_, zz), 0.06, mat("M_Wood"))                                # 가로대
+yd.box(-7.2, 54.85, 0, 0.06, 1.5, 0.95, mat("M_WoodPlank"))             # 열린 우리 문 (밖으로)
 yd.box(-2.5, 57.4, 0, 0.6, 0.4, 0.25, mat("M_Iron"))                    # 빈 밥그릇
 for (px, py, L, a) in ((-3.8, 54.5, 4.6, 0.0), (4.3, 55.8, 4.8, -0.3)):  # 개가 오가며 다진 눈길
     yd.box(px, py, 0.005, L, 0.9, 0.01, mat("M_SnowDirty"), a)

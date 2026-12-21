@@ -8,7 +8,7 @@ namespace HistoryGame.Game
     /// - 씬에 놓지 않는다. 게임이 시작되면 코드로 하나 만들어지고, 씬이 바뀌어도 남는다(DontDestroyOnLoad).
     /// - 메뉴 씬이든 맵 씬이든 어느 씬에서 바로 Play해도 자동으로 생긴다.
     /// - 게임 설정 데이터(GameConfig)를 읽고, 씬이 열리면 그 씬이 어느 미션인지 알아 둔다.
-    /// - 앞으로 설정, 세이브가 이 관리자 아래에 붙는다.
+    /// - 시작할 때 설정(GameSettings)을 읽어 적용한다. 앞으로 세이브가 이 관리자 아래에 붙는다.
     /// </summary>
     public sealed class GameManager : MonoBehaviour
     {
@@ -64,6 +64,8 @@ namespace HistoryGame.Game
             DontDestroyOnLoad(gameObject);
 
             Config = LoadConfig();
+            _ = GameSettings.Current; // 설정 파일 읽기 → 다른 갈래 자리에 적용
+            gameObject.AddComponent<DebugSettingKeys>();
             Scenes = gameObject.AddComponent<SceneFlow>();
             Scenes.fadeOutSeconds = Config.fadeOutSeconds;
             Scenes.fadeInSeconds = Config.fadeInSeconds;

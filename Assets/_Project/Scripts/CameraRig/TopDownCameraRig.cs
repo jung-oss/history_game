@@ -1,4 +1,5 @@
 using HistoryGame.Players;
+using HistoryGame.Units;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -60,7 +61,8 @@ namespace HistoryGame.CameraRig
         [SerializeField, Tooltip("분할선 두께 (화면 높이 대비)")]
         float splitLineWidth = 0.004f;
 
-        [SerializeField] Color splitLineColor = new(0.05f, 0.05f, 0.08f, 0.9f);
+        [SerializeField, Tooltip("분할선의 진하기(알파만 쓴다). 색은 1P·2P 대표 색 (PlayerColors — 인물 테두리 색과 같음)")]
+        Color splitLineColor = new(0.05f, 0.05f, 0.08f, 0.9f);
 
         [SerializeField, Tooltip("분할 합성 셰이더 (HistoryGame/SplitScreenMask). 비우면 이름으로 찾는다")]
         Shader splitMaskShader;
@@ -81,6 +83,7 @@ namespace HistoryGame.CameraRig
         static readonly int AspectId = Shader.PropertyToID("_Aspect");
         static readonly int LineWidthId = Shader.PropertyToID("_LineWidth");
         static readonly int LineColorId = Shader.PropertyToID("_LineColor");
+        static readonly int LineColorBId = Shader.PropertyToID("_LineColorB");
 
         void Awake()
         {
@@ -217,14 +220,18 @@ namespace HistoryGame.CameraRig
                 normal = Vector2.right;
             normal.Normalize();
 
-            // 나뉜 직후에는 선을 옅게, 멀어질수록 진하게
-            var lineColor = splitLineColor;
-            lineColor.a *= Mathf.Clamp01((dist - splitDistance) / 3f);
+            // 분할선: 1P 쪽 반은 1P 색, 2P 쪽 반은 2P 색. 나뉜 직후에는 옅게, 멀어질수록 진하게
+            float lineAlpha = splitLineColor.a * Mathf.Clamp01((dist - splitDistance) / 3f);
+            var lineColor = PlayerColors.Get(0);
+            var lineColorB = PlayerColors.Get(1);
+            lineColor.a = lineAlpha;
+            lineColorB.a = lineAlpha;
 
             maskMaterial.SetVector(NormalId, new Vector4(normal.x, normal.y, 0f, 0f));
             maskMaterial.SetFloat(AspectId, aspect);
             maskMaterial.SetFloat(LineWidthId, splitLineWidth);
             maskMaterial.SetColor(LineColorId, lineColor);
+            maskMaterial.SetColor(LineColorBId, lineColorB);
 
             SplitScreen.SetSplit(cam, secondCam, normal);
         }

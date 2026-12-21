@@ -1,6 +1,7 @@
 using HistoryGame.Enemies;
 using HistoryGame.Interactables;
 using HistoryGame.Missions;
+using HistoryGame.Units;
 using UnityEditor;
 using UnityEngine;
 
@@ -17,8 +18,9 @@ namespace HistoryGame.EditorTools
     ///   이륭양행 북쪽 벽 가운데 뒷문, 마당 동쪽 담 쪽문 → 집 B 뒤 → 맵 동쪽 가장자리 → 강변 (거리 순찰을 피하는 길)
     ///
     /// 층 높이 3m: 1층 천장(2층 바닥 아래) 2.8m — NavMesh 에이전트 높이 2 통과. 계단 경사 약 37° (한계 45°).
-    /// 2층 창문(이동 지점 3번)은 이동 지점 컴포넌트가 생기면 붙인다(② 요청함). 지금은 표지만.
-    /// 개먹이·진짜 통행증 줍기는 ②가 아이템 규칙을 만들 때까지 이름표 붙은 자리만 둔다.
+    /// 2층 창문: ②의 TraversalPoint(종류 3 창문) 표지 (12-18). 지금은 표지만 — 길찾기·이동은 ②가 규칙을 더할 때 바뀐다.
+    /// 개먹이·진짜 통행증: ②의 ItemPickup (12-18) — 영웅이 1.6m 안에 오면 저절로 줍고 자리가 꺼진다.
+    /// 먹이 던지기·개가 먹는 동안 시야 꺼짐·개집은 ②의 다음 작업.
     /// 아트: art_source/blender/andong1920.py two_story_house·IryungYard (집이름_GroundFloor / Floor2_집이름 / Cutaway_집이름_Upper).
     /// </summary>
     public static partial class SandboxBuilder
@@ -116,6 +118,9 @@ namespace HistoryGame.EditorTools
         }
 
         /// <summary>이륭양행 뒷마당 담 (높은 담 2.2m). 북쪽 벽 뒷문은 Iryung_North_L/R 사이</summary>
+        // 개 우리 (마당 북서쪽 모서리)
+        const float PenXMax = -4.8f, PenZMin = 55.6f, PenGateXMin = -7.2f, PenGateXMax = -5.6f;
+
         static void BuildIryungYard(Transform o)
         {
             const float wall = 2.2f;
@@ -124,7 +129,11 @@ namespace HistoryGame.EditorTools
             // 동쪽 담: z 54~56 쪽문
             Block(o, "IryungYard_Wall_E_S", 8f, 53f, 0.4f, 2f, wall);
             Block(o, "IryungYard_Wall_E_N", 8f, 57f, 0.4f, 2f, wall);
-            Block(o, "IryungYard_Kennel", -6.5f, 57f, 1.4f, 1.2f, 1f);   // 개집 (먹이로 들인 뒤 가두기는 ② 규칙 뒤)
+            // 개 우리 (12-18, ②의 DogKennel): 마당 북서쪽 모서리. 북·서는 마당 담, 동·남은 1m 담, 남쪽에 문 1.6m.
+            //   개가 안까지 걸어 들어가야 하므로 지붕 없는 우리로 둔다(NavMesh가 안쪽에 생김). 개집 그림은 아트에서 우리 안 구석에
+            Block(o, "IryungYard_Pen_E", PenXMax, (PenZMin + 58f) * 0.5f, 0.3f, 58f - PenZMin, 1f);
+            Block(o, "IryungYard_Pen_S_W", (-8f + PenGateXMin) * 0.5f, PenZMin, PenGateXMin + 8f, 0.3f, 1f);
+            Block(o, "IryungYard_Pen_S_E", (PenGateXMax + PenXMax) * 0.5f, PenZMin, PenXMax - PenGateXMax, 0.3f, 1f);
         }
 
         // ───────── 굽기 뒤: 순사·경비견·아이템 ─────────
@@ -155,28 +164,51 @@ namespace HistoryGame.EditorTools
             }
             else
             {
-                var dogRoute1 = CreateRoute("Route_YardDog_BackDoor", enemies, new Vector3(-6f, 0f, 54.5f), new Vector3(-1.5f, 0f, 54.5f));
-                CreateEnemy("Dog_IryungYard_1", new Vector3(-6f, 1f, 54.5f), 90f, dogData, dogRoute1, ctx, enemies);
-                var dogRoute2 = CreateRoute("Route_YardDog_Gate", enemies, new Vector3(2f, 0f, 56.5f), new Vector3(6.5f, 0f, 55f));
-                CreateEnemy("Dog_IryungYard_2", new Vector3(2f, 1f, 56.5f), 90f, dogData, dogRoute2, ctx, enemies);
+                // 목줄(leashRadius): 처음 자리에서 이 거리 밖으로 안 나감 → 마당 밖 먹이에는 안 감 (② 12-18)
+                //   개 1은 뒷문 쪽, 우리까지 닿음(3.2m). 개 2는 쪽문 쪽, 쪽문(x 8) 안에 머묾 — 우리까지는 못 가서 다른 방법으로 따돌린다
+                var dogRoute1 = CreateRoute("Route_YardDog_BackDoor", enemies, new Vector3(-4f, 0f, 54.6f), new Vector3(-0.5f, 0f, 54.6f));
+                Leash(CreateEnemy("Dog_IryungYard_1", new Vector3(-4f, 1f, 54.6f), 90f, dogData, dogRoute1, ctx, enemies), 6f);
+                var dogRoute2 = CreateRoute("Route_YardDog_Gate", enemies, new Vector3(3.5f, 0f, 56.3f), new Vector3(6.5f, 0f, 55f));
+                Leash(CreateEnemy("Dog_IryungYard_2", new Vector3(3.5f, 1f, 56.3f), 90f, dogData, dogRoute2, ctx, enemies), 4.5f);
+
+                // 개 우리 문 (②의 DogKennel): 개가 우리 안에서 먹는 동안 문 앞에 멈춰 서면 닫는다
+                var kennel = new GameObject("IryungYard_Kennel");
+                kennel.transform.SetParent(props, false);
+                kennel.transform.position = new Vector3((PenGateXMin + PenGateXMax) * 0.5f, 0f, PenZMin - 0.7f);
+                var dk = kennel.AddComponent<DogKennel>();
+                Edit(dk, so =>
+                {
+                    so.FindProperty("displayName").stringValue = "개 우리";
+                    so.FindProperty("zoneCenter").vector3Value = new Vector3((-8f + PenXMax) * 0.5f, 0f, (PenZMin + 58f) * 0.5f);
+                    so.FindProperty("zoneSize").vector3Value = new Vector3(PenXMax + 8f - 0.3f, 2f, 58f - PenZMin - 0.3f);
+                });
+                PlaceLabel(labels, "개 우리 (먹이로 들인 뒤 문 닫기)", kennel.transform.position, 1.6f);
             }
 
             // 아이템 자리 (줍기 규칙은 ②)
-            ItemSpot(props, "Item_DogFood_HouseA", new Vector3(-24.6f, 1.05f, 43.3f), "개먹이 (줍기 규칙 대기)");
-            ItemSpot(props, "Item_DogFood_HouseB", new Vector3(15.2f, 1.05f, 43.3f), "개먹이 (줍기 규칙 대기)");
-            ItemSpot(props, "Item_RealPass_HouseB", new Vector3(22.6f, FloorHeight + 0.95f, 43.4f), "진짜 통행증 (줍기 규칙 대기)");
+            Pickup(ItemSpot(props, "Item_DogFood_HouseA", new Vector3(-24.6f, 1.05f, 43.3f), "개먹이"), ItemKind.DogFood);
+            Pickup(ItemSpot(props, "Item_DogFood_HouseB", new Vector3(15.2f, 1.05f, 43.3f), "개먹이"), ItemKind.DogFood);
+            Pickup(ItemSpot(props, "Item_RealPass_HouseB", new Vector3(22.6f, FloorHeight + 0.95f, 43.4f), "진짜 통행증 (일본 경찰용)"),
+                ItemKind.RealPass, Jurisdiction.JapanesePolice);
             // 집 A 2층: 돌무더기 (지금 규칙 그대로 동작)
             CreateProp<RockPile>(props, "RockPile_HouseA_Up", new Vector3(-21f, FloorHeight + 0.2f, 44f), new Vector3(1.2f, 0.4f, 1.2f),
                 new Color(0.5f, 0.5f, 0.52f), PrimitiveType.Sphere);
 
             // 2층 창문 표지 (이동 지점 3번 — 컴포넌트가 생기면 실제로)
-            PlaceLabel(labels, "창문 (이동 지점 3, 대기)", new Vector3(-24f, FloorHeight, 42f), 1.8f);
-            PlaceLabel(labels, "창문 (이동 지점 3, 대기)", new Vector3(16f, FloorHeight, 42f), 1.8f);
+            TraversalMark(props, "Traversal_Window_HouseA", new Vector3(-24f, FloorHeight, 41.6f), TraversalKind.Window);
+            TraversalMark(props, "Traversal_Window_HouseB", new Vector3(16f, FloorHeight, 41.6f), TraversalKind.Window);
+            PlaceLabel(labels, "창문 (이동 지점 3)", new Vector3(-24f, FloorHeight, 41.6f), 1.8f);
+            PlaceLabel(labels, "창문 (이동 지점 3)", new Vector3(16f, FloorHeight, 41.6f), 1.8f);
 
             PlaceLabel(labels, "잡화점 (2층 집)", new Vector3(HouseA.center.x, 0f, HouseA.yMin - 0.6f), HouseWallHeight + 0.6f);
             PlaceLabel(labels, "일본인 상점·순사 하숙 (2층 집)", new Vector3(HouseB.center.x, 0f, HouseB.yMin - 0.6f), HouseWallHeight + 0.6f);
             PlaceLabel(labels, "이륭양행 뒷마당 (경비견)", new Vector3(0f, 0f, 57f), 2.6f);
             PlaceLabel(labels, "쪽문", new Vector3(8.6f, 0f, 55f), 2.4f);
+        }
+
+        static void Leash(GameObject enemy, float radius)
+        {
+            Edit(enemy.GetComponent<EnemyController>(), so => so.FindProperty("leashRadius").floatValue = radius);
         }
 
         static void RandomGuards(Transform parent, string name, RandomGuardData data, params GameObject[] optional)
@@ -194,8 +226,30 @@ namespace HistoryGame.EditorTools
             });
         }
 
+        /// <summary>줍는 물건 (②의 ItemPickup)</summary>
+        static void Pickup(GameObject spot, ItemKind kind, Jurisdiction jurisdiction = Jurisdiction.JapanesePolice, int count = 1)
+        {
+            var pickup = spot.AddComponent<ItemPickup>();
+            Edit(pickup, so =>
+            {
+                so.FindProperty("kind").intValue = (int)kind;
+                so.FindProperty("jurisdiction").intValue = (int)jurisdiction;
+                so.FindProperty("count").intValue = count;
+            });
+        }
+
+        /// <summary>이동 지점 표지 (②의 TraversalPoint). NavMeshLink는 ②가 번호별 규칙을 더할 때 함께 붙인다</summary>
+        static void TraversalMark(Transform parent, string name, Vector3 position, TraversalKind kind)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = position;
+            var point = go.AddComponent<TraversalPoint>();
+            Edit(point, so => so.FindProperty("kind").intValue = (int)kind);
+        }
+
         /// <summary>아이템 자리: 충돌 없는 작은 상자 + 이름표</summary>
-        static void ItemSpot(Transform parent, string name, Vector3 position, string text)
+        static GameObject ItemSpot(Transform parent, string name, Vector3 position, string text)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -207,6 +261,7 @@ namespace HistoryGame.EditorTools
             if (shader != null)
                 go.GetComponent<Renderer>().sharedMaterial = new Material(shader) { color = new Color(0.85f, 0.8f, 0.65f) };
             Label(go.transform, text, 0.8f, new Color(1f, 0.95f, 0.8f));
+            return go;
         }
     }
 }

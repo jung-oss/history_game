@@ -103,6 +103,11 @@ namespace HistoryGame.EditorTools
             // ── 영웅 (대역): 1P 소월 자리 = 윤서진, 2P 윤기상 자리 = 강태오 ──
             var units = new GameObject("Units").transform;
             CreateHeroes(ctx, k, units, 0, new Vector3(-3f, 1f, -44f), 1, new Vector3(0.5f, 1f, -44f), true);
+            // 한인 마부 (협력자 [창작], 역 앞 광장의 마차 곁 — NPC 자리 표지, 12-18 ③ 요청). 협력 규칙은 아직 없음
+            NpcMarker(units, "Ally_Coachman", new Vector3(-9f, 1f, -45f), 90f, "한인 마부 (협력자)");
+
+            // 배경음·경보 음악 (④, 곡 파일은 아직 없음 — MissionMusic의 calm·alarm 칸에 넣는다)
+            new GameObject("MissionMusic").AddComponent<HistoryGame.Missions.MissionMusic>();
 
             // ── 그림자 구역 (아침 해는 남동쪽 → 그늘은 북서쪽) ──
             CreateShadow("Shadow_Freight_W", new Vector3(-33f, 0f, 8.8f), new Vector3(20f, 3f, 2.5f));

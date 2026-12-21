@@ -49,7 +49,8 @@ namespace HistoryGame.Players
         /// <summary>이번 프레임에 막 참여했는가 (참여 버튼이 다른 명령으로 읽히지 않게)</summary>
         public bool JustAssigned => Time.frameCount == assignedFrame;
         public override string AbilityKeyLabel(int index) => index < Labels.Length ? Labels[index] : "";
-        public Color PlayerColor => playerColor;
+        /// <summary>이 플레이어의 대표 색 — 인물 테두리 색과 같다 (PlayerColors). 데이터가 없으면 Inspector 값</summary>
+        public Color PlayerColor => PlayerColors.TryGet(playerIndex, out var c) ? c : playerColor;
 
         /// <summary>게임패드를 배정하고 켠다</summary>
         public void Assign(Gamepad pad)
@@ -393,7 +394,7 @@ namespace HistoryGame.Players
             });
 
             var old = GUI.color;
-            GUI.color = playerColor;
+            GUI.color = PlayerColor;
 
             // 내 유닛 머리 위 "2P"
             if (Focus != null)

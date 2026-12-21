@@ -44,6 +44,25 @@ namespace HistoryGame.EditorTools
             EditorUtility.DisplayDialog("완료", $"인물 {n}명에 테두리(UnitOutline)를 붙이고 씬을 저장했습니다.", "확인");
         }
 
+        [MenuItem("HistoryGame/건물 투명화/1단계 - 색 데이터를 코드 기본값으로 (색약 값·갇힘 칸 반영)")]
+        public static void ResetOutlineColorsMenu()
+        {
+            var colors = AssetDatabase.LoadAssetAtPath<OutlineColors>($"{VisualDataFolder}/OutlineColors.asset");
+            if (colors == null)
+            {
+                EditorUtility.DisplayDialog("에셋 없음", "먼저 \"1단계 - 실루엣 재질·색 데이터 만들기\"를 실행하세요.", "확인");
+                return;
+            }
+            if (!EditorUtility.DisplayDialog("색 데이터 되돌리기",
+                    "OutlineColors.asset의 모든 색·굵기 값을 코드 기본값으로 바꿉니다.\n(색약 모드 굵기 고침, 9번째 칸 '갇힘' 추가 — 12-18)\n손으로 조정한 값은 사라집니다.", "바꾸기", "취소"))
+                return;
+            Undo.RecordObject(colors, "색 데이터 되돌리기");
+            colors.ResetToCodeDefaults();
+            EditorUtility.SetDirty(colors);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[건물 투명화 1단계] OutlineColors.asset을 코드 기본값으로 바꿨습니다 (적 9칸).");
+        }
+
         /// <summary>재질 2개와 색 데이터. 셰이더가 없으면 null</summary>
         static OutlineColors EnsureOutlineAssets()
         {

@@ -253,6 +253,253 @@ CLIPS = {
         (34, P(ARMS_DOWN)),
     ]),
 
+    # 밀정 머뭇거림 (②의 LiaisonCandidate.Hesitated, 기본 1.5초 = 45프레임):
+    #  움찔 뒤로 → 고개를 갸웃하며 오른손으로 뒤통수를 긁음 → 원래대로. 진짜 연락원은 이 동작을 하지 않는다.
+    "Hesitate": (False, [
+        (0, P(ARMS_DOWN)),
+        (5, P(ARMS_DOWN, {"Spine": (-6, 0, 0), "Head": (-6, 0, 0)})),
+        (14, P(ARMS_DOWN, {"Spine": (2, 0, 4), "Neck": (0, 6, 0), "Head": (6, 12, -8),
+                           "RightUpperArm": aim(-0.78, 0.20, 0.58), "RightLowerArm": aim(0.92, 0.25, -0.15),
+                           "RightHand": aim(0.6, 0.5, 0.6)})),
+        (20, P(ARMS_DOWN, {"Spine": (2, 0, 4), "Neck": (0, 6, 0), "Head": (8, 14, -10),
+                           "RightUpperArm": aim(-0.76, 0.26, 0.60), "RightLowerArm": aim(0.88, 0.35, -0.05),
+                           "RightHand": aim(0.5, 0.6, 0.7)})),
+        (26, P(ARMS_DOWN, {"Spine": (2, 0, 4), "Neck": (0, 6, 0), "Head": (6, 12, -8),
+                           "RightUpperArm": aim(-0.78, 0.20, 0.58), "RightLowerArm": aim(0.92, 0.25, -0.15),
+                           "RightHand": aim(0.6, 0.5, 0.6)})),
+        (32, P(ARMS_DOWN, {"Spine": (2, 0, 4), "Neck": (0, 6, 0), "Head": (8, 14, -10),
+                           "RightUpperArm": aim(-0.76, 0.26, 0.60), "RightLowerArm": aim(0.88, 0.35, -0.05),
+                           "RightHand": aim(0.5, 0.6, 0.7)})),
+        (45, P(ARMS_DOWN)),
+    ]),
+
+    # 몸수색 — 경비 쪽 (②의 EnemyController.IsFrisking 동안 반복, 2초 한 바퀴):
+    #  가슴 → 허리 → 다리 순서로 두 손으로 더듬어 내려갔다가 다시 가슴
+    "Frisk": (True, [
+        (0, P({"Spine": (12, 0, 0), "Head": (8, 0, 0),
+               "LeftUpperArm": aim(0.25, -0.55, -0.80), "LeftLowerArm": aim(-0.25, -0.95, 0.15),
+               "RightUpperArm": aim(-0.25, -0.55, -0.80), "RightLowerArm": aim(0.25, -0.95, 0.15)})),
+        (15, P({"Spine": (28, 0, 0), "Head": (14, 0, 0),
+                "LeftUpperArm": aim(0.22, -0.40, -0.89), "LeftLowerArm": aim(-0.20, -0.85, -0.45),
+                "RightUpperArm": aim(-0.22, -0.40, -0.89), "RightLowerArm": aim(0.20, -0.85, -0.45)},
+               legs(-10, 15, -10, 15), hips=(0, 0.03, -0.03))),
+        (30, P({"Spine": (50, 0, 0), "Chest": (10, 0, 0), "Head": (18, 0, 0),
+                "LeftUpperArm": aim(0.20, -0.30, -0.93), "LeftLowerArm": aim(-0.05, -0.35, -0.94),
+                "RightUpperArm": aim(-0.20, -0.30, -0.93), "RightLowerArm": aim(0.05, -0.35, -0.94)},
+               legs(-25, 40, -25, 40), hips=(0, 0.06, -0.12))),
+        (45, P({"Spine": (28, 0, 0), "Head": (14, 0, 0),
+                "LeftUpperArm": aim(0.22, -0.40, -0.89), "LeftLowerArm": aim(-0.20, -0.85, -0.45),
+                "RightUpperArm": aim(-0.22, -0.40, -0.89), "RightLowerArm": aim(0.20, -0.85, -0.45)},
+               legs(-10, 15, -10, 15), hips=(0, 0.03, -0.03))),
+        (60, P({"Spine": (12, 0, 0), "Head": (8, 0, 0),
+                "LeftUpperArm": aim(0.25, -0.55, -0.80), "LeftLowerArm": aim(-0.25, -0.95, 0.15),
+                "RightUpperArm": aim(-0.25, -0.55, -0.80), "RightLowerArm": aim(0.25, -0.95, 0.15)})),
+    ]),
+
+    # 몸수색 — 검사받는 요원 (FriskStarted ~ FriskEnded 동안 반복): 두 손을 머리 옆으로 들고 서 있음
+    "Frisked": (True, [
+        (0, P({"Head": (4, 0, 0),
+               "LeftUpperArm": aim(0.80, 0.05, 0.60), "LeftLowerArm": aim(0.10, 0.05, 0.99),
+               "RightUpperArm": aim(-0.80, 0.05, 0.60), "RightLowerArm": aim(-0.10, 0.05, 0.99)})),
+        (30, P({"Head": (6, 4, 0), "Spine": (-2, 0, 0),
+                "LeftUpperArm": aim(0.80, 0.07, 0.58), "LeftLowerArm": aim(0.12, 0.06, 0.99),
+                "RightUpperArm": aim(-0.80, 0.07, 0.58), "RightLowerArm": aim(-0.12, 0.06, 0.99)})),
+        (60, P({"Head": (4, 0, 0),
+                "LeftUpperArm": aim(0.80, 0.05, 0.60), "LeftLowerArm": aim(0.10, 0.05, 0.99),
+                "RightUpperArm": aim(-0.80, 0.05, 0.60), "RightLowerArm": aim(-0.10, 0.05, 0.99)})),
+    ]),
+
+    # 진짜 연락원 답례 (Spoke 반응 Countersign, 1.2초): 고개를 두 번 끄덕이며 오른손을 가슴 앞으로 — 표지를 보이는 몸짓
+    "Countersign": (False, [
+        (0, P(ARMS_DOWN)),
+        (8, P(ARMS_DOWN, {"Head": (14, 0, 0),
+                          "RightUpperArm": aim(-0.30, -0.45, -0.84), "RightLowerArm": aim(0.55, -0.75, 0.35)})),
+        (14, P(ARMS_DOWN, {"Head": (0, 0, 0),
+                           "RightUpperArm": aim(-0.30, -0.45, -0.84), "RightLowerArm": aim(0.55, -0.75, 0.35)})),
+        (20, P(ARMS_DOWN, {"Head": (12, 0, 0),
+                           "RightUpperArm": aim(-0.30, -0.45, -0.84), "RightLowerArm": aim(0.55, -0.75, 0.35)})),
+        (26, P(ARMS_DOWN, {"Head": (2, 0, 0),
+                           "RightUpperArm": aim(-0.30, -0.45, -0.84), "RightLowerArm": aim(0.55, -0.75, 0.35)})),
+        (36, P(ARMS_DOWN)),
+    ]),
+
+    # 틀린 암구호 "무슨 말이오?" (Spoke 반응 Puzzled, 1.2초): 어깨를 으쓱하며 두 손바닥을 앞으로, 고개 갸웃
+    #  진짜·밀정 모두 이 동작 하나만 쓴다 (겉으로 구분되면 안 됨)
+    "Puzzled": (False, [
+        (0, P(ARMS_DOWN)),
+        (9, P({"Head": (-4, 10, 0), "Neck": (0, 4, 0),
+               "LeftShoulder": (0, 0, 10), "RightShoulder": (0, 0, -10),
+               "LeftUpperArm": aim(0.35, -0.15, -0.92), "LeftLowerArm": aim(0.55, -0.80, 0.20),
+               "RightUpperArm": aim(-0.35, -0.15, -0.92), "RightLowerArm": aim(-0.55, -0.80, 0.20)})),
+        (22, P({"Head": (-4, 10, 0), "Neck": (0, 4, 0),
+                "LeftShoulder": (0, 0, 8), "RightShoulder": (0, 0, -8),
+                "LeftUpperArm": aim(0.35, -0.15, -0.92), "LeftLowerArm": aim(0.55, -0.80, 0.20),
+                "RightUpperArm": aim(-0.35, -0.15, -0.92), "RightLowerArm": aim(-0.55, -0.80, 0.20)})),
+        (36, P(ARMS_DOWN)),
+    ]),
+
+    # ── 이동 지점 동작 (연결 규칙 2절 번호표, ②의 TraversalKind). 모두 제자리 동작 —
+    #    몸을 옮기는 것(올라가기·넘어가기)은 ②의 이동 규칙이 하고, 동작은 그동안의 몸 자세만 보여 준다.
+    #    7 개구멍은 포복(Crouch_Walk)을 그대로 쓴다.
+
+    # 1 낮은 담 넘기 (0.8초): 두 손 짚고 다리를 옆으로 모아 넘긴다
+    "Vault_Low": (False, [
+        (0, P(ARMS_DOWN, legs(-15, 20, -15, 20), hips=(0, 0, -0.04))),
+        (6, P({"Spine": (30, 0, 0), "Head": (-10, 0, 0),
+               "LeftUpperArm": aim(0.25, -0.45, -0.86), "LeftLowerArm": aim(0.1, -0.3, -0.95),
+               "RightUpperArm": aim(-0.25, -0.45, -0.86), "RightLowerArm": aim(-0.1, -0.3, -0.95)},
+              legs(-40, 50, -20, 30), hips=(0, 0, -0.06))),
+        (12, P({"Spine": (25, 0, 25), "Head": (-10, 0, -10),
+                "LeftUpperArm": aim(0.25, -0.35, -0.90), "LeftLowerArm": aim(0.1, -0.2, -0.97),
+                "RightUpperArm": aim(-0.30, -0.30, -0.90), "RightLowerArm": aim(-0.1, -0.2, -0.97)},
+               legs(-85, 80, -80, 85, lspread=10, rspread=-10), hips=(0, 0, 0.12))),
+        (18, P(ARMS_DOWN, {"Spine": (10, 0, 5)}, legs(-35, 30, -10, 15), hips=(0, 0, -0.03))),
+        (24, P(ARMS_DOWN)),
+    ]),
+
+    # 2 높은 담 오르기 (1.6초): 뛰어 손 걸기 → 매달려 끌어올림 → 무릎 올려 담 위로 → 웅크림
+    "Climb_High": (False, [
+        (0, P(ARMS_DOWN)),
+        (8, P({"Spine": (15, 0, 0),
+               "LeftUpperArm": aim(0.15, -0.25, 0.96), "LeftLowerArm": aim(0.05, -0.2, 0.98),
+               "RightUpperArm": aim(-0.15, -0.25, 0.96), "RightLowerArm": aim(-0.05, -0.2, 0.98)},
+              legs(-30, 50, -30, 50), hips=(0, 0, -0.12))),
+        (16, P({"Head": (-15, 0, 0),
+                "LeftUpperArm": aim(0.15, -0.15, 0.98), "LeftLowerArm": aim(0.05, -0.1, 0.99),
+                "RightUpperArm": aim(-0.15, -0.15, 0.98), "RightLowerArm": aim(-0.05, -0.1, 0.99)},
+               legs(-10, 15, -5, 10))),
+        (26, P({"Spine": (20, 0, 0), "Head": (-10, 0, 0),
+                "LeftUpperArm": aim(0.35, -0.55, -0.20), "LeftLowerArm": aim(0.0, -0.45, 0.89),
+                "RightUpperArm": aim(-0.35, -0.55, -0.20), "RightLowerArm": aim(0.0, -0.45, 0.89)},
+               legs(-80, 90, -15, 25))),
+        (36, P({"Spine": (35, 0, 0), "Head": (-15, 0, 0),
+                "LeftUpperArm": aim(0.25, -0.40, -0.88), "LeftLowerArm": aim(0.05, -0.2, -0.98),
+                "RightUpperArm": aim(-0.25, -0.40, -0.88), "RightLowerArm": aim(-0.05, -0.2, -0.98)},
+               legs(-70, 110, -60, 100), hips=(0, 0, -0.25))),
+        (48, P(ARMS_DOWN)),
+    ]),
+
+    # 3 창문 드나들기 (1.2초): 창틀 짚고 몸 숙여 한 다리씩 넘긴다
+    "Window": (False, [
+        (0, P(ARMS_DOWN)),
+        (8, P({"Spine": (35, 0, 0), "Head": (-10, 0, 0),
+               "LeftUpperArm": aim(0.25, -0.80, -0.55), "LeftLowerArm": aim(0.05, -0.35, -0.94),
+               "RightUpperArm": aim(-0.25, -0.80, -0.55), "RightLowerArm": aim(-0.05, -0.35, -0.94)},
+              legs(-10, 15, -10, 15))),
+        (16, P({"Spine": (50, 0, 0), "Head": (-15, 0, 0),
+                "LeftUpperArm": aim(0.25, -0.70, -0.66), "LeftLowerArm": aim(0.05, -0.3, -0.95),
+                "RightUpperArm": aim(-0.25, -0.70, -0.66), "RightLowerArm": aim(-0.05, -0.3, -0.95)},
+               legs(-95, 100, -5, 10, lspread=15))),
+        (26, P({"Spine": (40, 0, 0), "Head": (-10, 0, 0),
+                "LeftUpperArm": aim(0.25, -0.60, -0.76), "LeftLowerArm": aim(0.05, -0.3, -0.95),
+                "RightUpperArm": aim(-0.25, -0.60, -0.76), "RightLowerArm": aim(-0.05, -0.3, -0.95)},
+               legs(-20, 30, -95, 100, rspread=-15))),
+        (36, P(ARMS_DOWN)),
+    ]),
+
+    # 4 사다리 오르내리기 (반복 1초): 팔·다리를 번갈아 올림 (내려갈 때는 거꾸로 재생)
+    "Ladder": (True, [
+        (0, P({"Spine": (5, 0, 0),
+               "LeftUpperArm": aim(0.15, -0.30, 0.94), "LeftLowerArm": aim(0.0, -0.35, 0.94),
+               "RightUpperArm": aim(-0.15, -0.55, 0.10), "RightLowerArm": aim(0.0, -0.35, 0.94)},
+              legs(-5, 10, -60, 80))),
+        (15, P({"Spine": (5, 0, 0),
+                "LeftUpperArm": aim(0.15, -0.55, 0.10), "LeftLowerArm": aim(0.0, -0.35, 0.94),
+                "RightUpperArm": aim(-0.15, -0.30, 0.94), "RightLowerArm": aim(0.0, -0.35, 0.94)},
+               legs(-60, 80, -5, 10))),
+        (30, P({"Spine": (5, 0, 0),
+                "LeftUpperArm": aim(0.15, -0.30, 0.94), "LeftLowerArm": aim(0.0, -0.35, 0.94),
+                "RightUpperArm": aim(-0.15, -0.55, 0.10), "RightLowerArm": aim(0.0, -0.35, 0.94)},
+               legs(-5, 10, -60, 80))),
+    ]),
+
+    # 5 트러스 매달리기 (반복 1.2초): 두 손으로 매달려 옆으로 손을 옮김, 다리는 늘어뜨림
+    "Hang_Truss": (True, [
+        (0, P({"Head": (-10, 0, 0),
+               "LeftUpperArm": aim(0.20, -0.05, 0.98), "LeftLowerArm": aim(0.10, -0.05, 0.99),
+               "RightUpperArm": aim(-0.20, -0.05, 0.98), "RightLowerArm": aim(-0.10, -0.05, 0.99)},
+              legs(-15, 20, -10, 15))),
+        (18, P({"Head": (-10, 0, 0), "Spine": (0, 4, 0),
+                "LeftUpperArm": aim(0.40, -0.05, 0.92), "LeftLowerArm": aim(0.25, -0.05, 0.97),
+                "RightUpperArm": aim(-0.05, -0.05, 0.99), "RightLowerArm": aim(0.05, -0.05, 0.99)},
+               legs(-20, 25, -5, 10))),
+        (36, P({"Head": (-10, 0, 0),
+                "LeftUpperArm": aim(0.20, -0.05, 0.98), "LeftLowerArm": aim(0.10, -0.05, 0.99),
+                "RightUpperArm": aim(-0.20, -0.05, 0.98), "RightLowerArm": aim(-0.10, -0.05, 0.99)},
+               legs(-15, 20, -10, 15))),
+    ]),
+
+    # 6 밧줄 오르내리기 (반복 1초): 손을 번갈아 위로, 무릎을 굽혀 밧줄을 감음
+    "Rope": (True, [
+        (0, P({"Head": (-10, 0, 0),
+               "LeftUpperArm": aim(0.05, -0.25, 0.97), "LeftLowerArm": aim(-0.05, -0.15, 0.99),
+               "RightUpperArm": aim(-0.10, -0.45, 0.35), "RightLowerArm": aim(0.05, -0.2, 0.98)},
+              legs(-50, 70, -40, 60))),
+        (15, P({"Head": (-10, 0, 0),
+                "LeftUpperArm": aim(0.10, -0.45, 0.35), "LeftLowerArm": aim(-0.05, -0.2, 0.98),
+                "RightUpperArm": aim(-0.05, -0.25, 0.97), "RightLowerArm": aim(0.05, -0.15, 0.99)},
+               legs(-40, 60, -50, 70))),
+        (30, P({"Head": (-10, 0, 0),
+                "LeftUpperArm": aim(0.05, -0.25, 0.97), "LeftLowerArm": aim(-0.05, -0.15, 0.99),
+                "RightUpperArm": aim(-0.10, -0.45, 0.35), "RightLowerArm": aim(0.05, -0.2, 0.98)},
+               legs(-50, 70, -40, 60))),
+    ]),
+
+    # 받쳐 올리기 — 받쳐 주는 쪽 (ChannelAnim.Boost, 반복 1초): 한쪽 무릎 꿇고 두 손 깍지 = 발판, 위를 올려다봄
+    "Boost_Give": (True, [
+        (0, P(KNEEL_LEGS, {"Spine": (22, 0, 0), "Head": (-12, 0, 0),
+                     "LeftUpperArm": aim(0.20, -0.40, -0.89), "LeftLowerArm": aim(-0.35, -0.93, 0.05),
+                     "RightUpperArm": aim(-0.20, -0.40, -0.89), "RightLowerArm": aim(0.35, -0.93, 0.05)}, hips=KNEEL_HIPS)),
+        (15, P(KNEEL_LEGS, {"Spine": (18, 0, 0), "Head": (-18, 0, 0),
+                     "LeftUpperArm": aim(0.20, -0.40, -0.89), "LeftLowerArm": aim(-0.35, -0.93, 0.05),
+                     "RightUpperArm": aim(-0.20, -0.40, -0.89), "RightLowerArm": aim(0.35, -0.93, 0.05)},
+               hips=(KNEEL_HIPS[0], KNEEL_HIPS[1], KNEEL_HIPS[2] + 0.02))),
+        (30, P(KNEEL_LEGS, {"Spine": (22, 0, 0), "Head": (-12, 0, 0),
+                     "LeftUpperArm": aim(0.20, -0.40, -0.89), "LeftLowerArm": aim(-0.35, -0.93, 0.05),
+                     "RightUpperArm": aim(-0.20, -0.40, -0.89), "RightLowerArm": aim(0.35, -0.93, 0.05)}, hips=KNEEL_HIPS)),
+    ]),
+
+    # 밧줄 던져 걸기 (ChannelAnim.RopeThrow, 2초 한 번): 머리 위로 두 바퀴 돌려 던지고 두 번 당겨 확인
+    "Rope_Throw": (False, [
+        (0, P(ARMS_DOWN)),
+        (8, P(ARMS_DOWN, {"Head": (-10, 0, 0),
+                          "RightUpperArm": aim(-0.25, 0.00, 0.97), "RightLowerArm": aim(-0.60, 0.00, 0.80)})),
+        (14, P(ARMS_DOWN, {"Head": (-10, 0, 0),
+                           "RightUpperArm": aim(-0.25, 0.00, 0.97), "RightLowerArm": aim(0.40, -0.50, 0.77)})),
+        (20, P(ARMS_DOWN, {"Head": (-10, 0, 0),
+                           "RightUpperArm": aim(-0.25, 0.00, 0.97), "RightLowerArm": aim(-0.40, 0.50, 0.77)})),
+        (26, P(ARMS_DOWN, {"Head": (-10, 0, 0),
+                           "RightUpperArm": aim(-0.25, 0.00, 0.97), "RightLowerArm": aim(0.40, -0.50, 0.77)})),
+        (34, P({"Spine": (15, 0, -10), "Head": (-15, 0, 0),
+                "LeftUpperArm": aim(0.30, 0.10, -0.95), "LeftLowerArm": aim(0.20, -0.20, -0.96),
+                "RightUpperArm": aim(-0.10, -0.70, 0.70), "RightLowerArm": aim(-0.05, -0.80, 0.60)},
+               legs(-20, 10, 10, 15))),
+        (42, P({"Spine": (-8, 0, 0), "Head": (-20, 0, 0),
+                "LeftUpperArm": aim(0.15, -0.60, 0.78), "LeftLowerArm": aim(0.00, -0.30, 0.95),
+                "RightUpperArm": aim(-0.15, -0.60, 0.78), "RightLowerArm": aim(0.00, -0.30, 0.95)})),
+        (48, P({"Spine": (-15, 0, 0), "Head": (-20, 0, 0),
+                "LeftUpperArm": aim(0.15, -0.65, 0.45), "LeftLowerArm": aim(0.00, -0.30, 0.95),
+                "RightUpperArm": aim(-0.15, -0.65, 0.45), "RightLowerArm": aim(0.00, -0.30, 0.95)},
+               legs(-15, 20, 5, 10))),
+        (54, P({"Spine": (-8, 0, 0), "Head": (-20, 0, 0),
+                "LeftUpperArm": aim(0.15, -0.60, 0.78), "LeftLowerArm": aim(0.00, -0.30, 0.95),
+                "RightUpperArm": aim(-0.15, -0.60, 0.78), "RightLowerArm": aim(0.00, -0.30, 0.95)})),
+        (60, P(ARMS_DOWN)),
+    ]),
+
+    # 철교 등불 보초 — 등불 들어 비추기 (EnemyController.SweepStarted, 4초 한 번):
+    #  왼손 등불을 앞으로 높이 들고 몸을 천천히 돌리는 동안 유지 → 내림 (몸 돌리기는 ②가 함)
+    "Lantern_Sweep": (False, [
+        (0, P(ARMS_DOWN)),
+        (15, P(ARMS_DOWN, {"Head": (-5, 0, 0), "Spine": (-3, 0, 0),
+                           "LeftUpperArm": aim(0.25, -0.75, 0.60), "LeftLowerArm": aim(0.10, -0.85, 0.50)})),
+        (60, P(ARMS_DOWN, {"Head": (-8, 0, 6), "Spine": (-3, 0, 4),
+                           "LeftUpperArm": aim(0.25, -0.75, 0.60), "LeftLowerArm": aim(0.10, -0.85, 0.50)})),
+        (105, P(ARMS_DOWN, {"Head": (-5, 0, -4), "Spine": (-3, 0, -3),
+                            "LeftUpperArm": aim(0.25, -0.75, 0.60), "LeftLowerArm": aim(0.10, -0.85, 0.50)})),
+        (120, P(ARMS_DOWN)),
+    ]),
+
     # 위조 통행증 내밀기
     "ShowPass": (False, [
         (0, P(ARMS_DOWN)),

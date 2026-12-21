@@ -157,12 +157,17 @@ namespace HistoryGame.EditorTools
             docs.AddComponent<DocumentsPickup>();
             Label(docs.transform, "기밀문서", 1.2f, new Color(1f, 0.95f, 0.5f));
 
-            var contact = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            contact.name = "Contact";
-            Object.DestroyImmediate(contact.GetComponent<Collider>());
-            contact.transform.position = new Vector3(0f, 1f, -47f);
-            contact.AddComponent<Contact>();
-            Label(contact.transform, "연락원", 1.6f, new Color(0.6f, 1f, 0.6f));
+            // 역사 장치 자리 (결정 기록 12-18) — SandboxBuilder.Spycraft.cs
+            //   이륭양행 사무실 책상의 격자판, 신의주 접선(후보 둘·다시 나타날 자리), 암구호 엿듣기 단서.
+            //   옛 Contact(가까이 오면 저절로 받음)는 두지 않는다 — 남기면 암구호 없이도 성공한다(② 12-18)
+            BuildAndongSpycraft(labels);
+
+            // 조지 L. 쇼 (이륭양행 주인, NPC 자리 표지 — ③의 모델 붙이기가 이름으로 찾음, 12-18).
+            //   사무실 책상 뒤에 선다 [창작 배치]. 충돌 없음, 규칙 없음
+            NpcMarker(labels, "NPC_Shaw", new Vector3(-4f, 1f, 50.4f), 180f, "조지 L. 쇼 (이륭양행)");
+
+            // 배경음·경보 음악 (④, 곡 파일은 아직 없음 — MissionMusic의 calm·alarm 칸에 넣는다)
+            new GameObject("MissionMusic").AddComponent<HistoryGame.Missions.MissionMusic>();
 
             // ── 맵 물체: 은닉처, 돌무더기 (특수기술·아이템 문서 5-4) ──
             var props = new GameObject("Props").transform;
@@ -291,6 +296,18 @@ namespace HistoryGame.EditorTools
             if (typeof(T) == typeof(RockPile))
                 Label(go.transform, "돌무더기", 0.8f, new Color(0.8f, 0.8f, 0.8f));
             return go.AddComponent<T>();
+        }
+
+        /// <summary>NPC 자리 표지: 충돌 없는 캡슐 + 이름표. ③의 ApplyToOpenScene이 이름으로 모델을 붙인다</summary>
+        static GameObject NpcMarker(Transform parent, string name, Vector3 position, float yaw, string label)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            go.name = name;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, true);
+            go.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            Label(go.transform, label, 1.6f, new Color(0.85f, 0.85f, 0.85f));
+            return go;
         }
 
         static void Label(Transform parent, string text, float height, Color color)

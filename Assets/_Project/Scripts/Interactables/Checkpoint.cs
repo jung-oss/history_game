@@ -114,6 +114,7 @@ namespace HistoryGame.Interactables
                 {
                     unit.GrantPass(realPassClearSeconds);
                     Hero.Announce(unit, $"{displayName}: 진짜 통행증({JurisdictionInfo.Name(jurisdiction)}용)을 내고 통과");
+                    RequestFrisk(unit);
                     continue;
                 }
 
@@ -188,6 +189,31 @@ namespace HistoryGame.Interactables
 
         /// <summary>다음 판정 값 (0~100). 시도할 때마다 정해진 순서로 하나씩 나온다</summary>
         public float NextRoll() => (float)(rng.NextDouble() * 100.0);
+
+        /// <summary>
+        /// 통행증을 낸 사람을 몸수색한다 (결정 기록 12-18 — 검문소를 지날 때도). 가장 가까운 깨어 있는 검문 경비가 한다.
+        /// 검사 중에 달아나면 경보. SpycraftRules.friskAtCheckpoint를 끄면 하지 않는다.
+        /// </summary>
+        public void RequestFrisk(Unit unit)
+        {
+            if (unit == null || guards == null || !SpycraftRules.Current.friskAtCheckpoint)
+                return;
+            EnemyController best = null;
+            float bestDist = float.MaxValue;
+            foreach (var g in guards)
+            {
+                if (g == null || !g.CanFrisk(unit, true))
+                    continue;
+                float d = (g.transform.position - unit.transform.position).sqrMagnitude;
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = g;
+                }
+            }
+            if (best != null)
+                best.BeginFrisk(unit, true);
+        }
 
         /// <summary>위조가 들켰다: 헌병들이 그 사람을 의심해 수색 단계로 쫓는다 (바로 붙잡지는 않음)</summary>
         public void ReportForgery(Unit unit)

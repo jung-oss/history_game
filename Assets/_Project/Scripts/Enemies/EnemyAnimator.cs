@@ -8,7 +8,9 @@ namespace HistoryGame.Enemies
     /// 적의 움직임·상태를 3D 모델의 Animator에 넘긴다.
     ///  · MoveSpeed (m/s): 순찰 2 → 걷기, 추격 4.5 → 달리기
     ///  · Knocked: 기절 1 / 포박 2 / 업힘 3 → 늘어진 자세·묶인 자세
-    ///  · Channel: 동료를 풀어 주는 중(다가가 멈췄을 때) → 무릎 꿇고 손 작업
+    ///  · Channel: 동료를 풀어 주는 중(다가가 멈췄을 때) → 무릎 꿇고 손 작업 / 몸수색 중 → 더듬기
+    ///  · 개: 먹이 먹는 중 → 냄새 맡기, 개집에 갇힘 → 엎드림
+    ///  · 철교 등불 보초: SweepStarted → 등불 들어 비추기 (LanternSweep)
     /// 쓰러질 때 적 오브젝트가 통째로 눕는데, 캡슐 중심 높이만큼 떠 보이지 않도록 모델을 바닥 쪽으로 내린다.
     /// </summary>
     [RequireComponent(typeof(EnemyController))]
@@ -38,6 +40,15 @@ namespace HistoryGame.Enemies
             if (animator == null)
                 animator = GetComponentInChildren<Animator>();
             lastPosition = transform.position;
+        }
+
+        void OnEnable() => EnemyController.SweepStarted += OnSweepStarted;
+        void OnDisable() => EnemyController.SweepStarted -= OnSweepStarted;
+
+        void OnSweepStarted(EnemyController who, float degrees, float seconds)
+        {
+            if (who == enemy && animator != null && Has(AnimNames.LanternSweep))
+                animator.SetTrigger(AnimNames.LanternSweep);
         }
 
         void Start()
@@ -80,6 +91,7 @@ namespace HistoryGame.Enemies
             {
                 var d = KnockedAnim.None;
                 if (enemy.IsCarried) d = KnockedAnim.Carried;
+                else if (enemy.IsAnimal && enemy.State == AlertState.Confined) d = KnockedAnim.Unconscious; // 갇힌 개: 엎드림(Dog_Lie)
                 else if (enemy.State == AlertState.TiedUp) d = KnockedAnim.TiedUp;
                 else if (enemy.State == AlertState.Unconscious) d = KnockedAnim.Unconscious;
                 animator.SetInteger(AnimNames.Knocked, (int)d);
@@ -90,7 +102,8 @@ namespace HistoryGame.Enemies
                 var a = AlertAnim.None;
                 if (!down)
                 {
-                    if (enemy.State == AlertState.Alarm) a = AlertAnim.Bark;
+                    if (enemy.IsEating) a = AlertAnim.Sniff;   // 먹이 먹는 중: 먹는 동작 대신 냄새 맡기(고개 숙임)
+                    else if (enemy.State == AlertState.Alarm) a = AlertAnim.Bark;
                     else if (enemy.State == AlertState.Suspicious || enemy.State == AlertState.Search) a = AlertAnim.Sniff;
                 }
                 animator.SetInteger(AnimNames.Alert, (int)a);
@@ -100,7 +113,10 @@ namespace HistoryGame.Enemies
             {
                 // 동료에게 다가가 멈춰 서면 풀어 주는 중
                 bool reviving = enemy.State == AlertState.Reviving && speed < 0.2f;
-                animator.SetInteger(AnimNames.Channel, (int)(reviving ? ChannelAnim.KneelWork : ChannelAnim.None));
+                var ch = ChannelAnim.None;
+                if (enemy.IsFrisking) ch = ChannelAnim.Frisk;            // 몸수색 (②, 3초)
+                else if (reviving) ch = ChannelAnim.KneelWork;
+                animator.SetInteger(AnimNames.Channel, (int)ch);
             }
 
             // 누운 상태: 오브젝트가 X축으로 90도 돌아 있으므로 모델의 로컬 +Z가 세계 아래쪽이다

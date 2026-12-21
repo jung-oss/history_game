@@ -60,8 +60,9 @@ CHARACTERS = {
 # jacket=윗옷·소매, collar=깃·목둘레, pants=허벅지(바지·치마), wraps=정강이, shoes=신발
 def _simple(display, height, build, jacket, pants, wraps, shoes, collar=None, hair=(0.05, 0.04, 0.035),
             skin=(0.80, 0.61, 0.47), pants_shape="straight", hat=None, cap=None,
-            band=None, buttons=None):
+            band=None, buttons=None, back=None, back_color=None):
     # band: 모자 띠 색 (없으면 모자와 같은 색), buttons: 앞섶 단추 한 줄 색 (없으면 단추 없음)
+    # back: 등짐 소품 "bundle"(보따리) / "jige"(지게), back_color: 그 색
     colors = {"skin": skin, "hair": hair, "jacket": jacket, "collar": collar or jacket,
               "pants": pants, "wraps": wraps, "shoes": shoes}
     if cap:
@@ -70,8 +71,11 @@ def _simple(display, height, build, jacket, pants, wraps, shoes, collar=None, ha
         colors["band"] = band
     if buttons:
         colors["button"] = buttons
+    if back:
+        colors["back"] = back_color or ((0.45, 0.33, 0.20) if back == "jige" else (0.55, 0.42, 0.30))
     return {"display": display, "height": height, "build": build, "colors": colors,
-            "pants": pants_shape, "vest": False, "hat": hat, "front_buttons": bool(buttons)}
+            "pants": pants_shape, "vest": False, "hat": hat, "front_buttons": bool(buttons),
+            "back": back}
 
 
 CHARACTERS.update({
@@ -159,6 +163,40 @@ NPCS = {
                           wraps=(0.30, 0.30, 0.32), shoes=(0.04, 0.04, 0.04), collar=(0.92, 0.92, 0.90),
                           hat="tophat", cap=(0.05, 0.05, 0.06), buttons=(0.70, 0.62, 0.35)),
 }
+# 2026-12-18 NPC (결정 기록 12-18 순서). 실존 인물은 사진 없이 기록된 나이·직업에 맞춘 복장·체격으로 [창작].
+#  쇼 (1920, 40세, 1880년생): 이륭양행을 운영한 무역 상인 — 겨울 서양식 외투·조끼, 중절모
+#  김성백 (1909, 32세): 러시아 국적, 건축 청부업자 — 갈색 서양 정장, 검은 중절모
+#  유동하 (1909, 18세): 통역·연락을 맡은 앳된 청년 — 작은 체격, 감색 웃옷, 회색 헌팅캡
+#  우덕순 (1909, 1880년생): 블라디보스토크 연초 행상 — 짙은 작업 웃옷, 헌팅캡
+#  조도선 (1909, 1879년생): 세탁업·러시아어 통역 — 러시아식 솜외투, 털모자
+#  한인 마부 [창작, 협력자]: 짙은 감색 솜옷, 검은 털모자, 각반 — 뱃사공(갈색)과 구별
+#  신의주 접선 후보 둘 [창작]: 진짜·밀정이 겉모습으로 드러나지 않게 **같은 옷·같은 키**, 등짐만 다름(보따리 / 지게)
+_LIAISON = dict(jacket=(0.46, 0.44, 0.41), pants=(0.80, 0.78, 0.72), wraps=(0.66, 0.64, 0.58),
+                shoes=(0.30, 0.25, 0.20), collar=(0.86, 0.85, 0.80), pants_shape="knickerbocker")
+NPCS.update({
+    "Shaw":         _simple("조지 L. 쇼", 1.76, 1.02, jacket=(0.20, 0.20, 0.22), pants=(0.30, 0.30, 0.32),
+                            wraps=(0.30, 0.30, 0.32), shoes=(0.08, 0.06, 0.05), collar=(0.92, 0.92, 0.90),
+                            hair=(0.18, 0.13, 0.09), skin=(0.85, 0.68, 0.56), hat="fedora",
+                            cap=(0.32, 0.29, 0.25), band=(0.12, 0.10, 0.09), buttons=(0.12, 0.12, 0.12)),
+    "KimSeongbaek": _simple("김성백", 1.70, 1.0, jacket=(0.33, 0.24, 0.17), pants=(0.33, 0.24, 0.17),
+                            wraps=(0.33, 0.24, 0.17), shoes=(0.07, 0.06, 0.05), collar=(0.90, 0.89, 0.85),
+                            hat="fedora", cap=(0.11, 0.10, 0.10), band=(0.30, 0.22, 0.14),
+                            buttons=(0.15, 0.11, 0.08)),
+    "YuDongha":     _simple("유동하", 1.63, 0.88, jacket=(0.15, 0.17, 0.25), pants=(0.30, 0.30, 0.32),
+                            wraps=(0.30, 0.30, 0.32), shoes=(0.08, 0.07, 0.06), collar=(0.90, 0.89, 0.85),
+                            hat="flatcap", cap=(0.38, 0.38, 0.39)),
+    "UDeoksun":     _simple("우덕순", 1.68, 1.02, jacket=(0.27, 0.26, 0.20), pants=(0.22, 0.21, 0.18),
+                            wraps=(0.22, 0.21, 0.18), shoes=(0.10, 0.08, 0.06), collar=(0.70, 0.68, 0.62),
+                            hat="flatcap", cap=(0.17, 0.16, 0.14)),
+    "JoDoseon":     _simple("조도선", 1.72, 1.04, jacket=(0.30, 0.33, 0.37), pants=(0.20, 0.20, 0.22),
+                            wraps=(0.20, 0.20, 0.22), shoes=(0.07, 0.06, 0.05), collar=(0.55, 0.50, 0.42),
+                            hat="furhat", cap=(0.27, 0.21, 0.15)),
+    "Coachman":     _simple("한인 마부", 1.70, 1.10, jacket=(0.15, 0.16, 0.21), pants=(0.32, 0.28, 0.23),
+                            wraps=(0.55, 0.50, 0.42), shoes=(0.20, 0.16, 0.12), collar=(0.62, 0.56, 0.46),
+                            pants_shape="knickerbocker", hat="furhat", cap=(0.11, 0.10, 0.10)),
+    "LiaisonMerchant": _simple("장사꾼 차림의 사내", 1.68, 1.0, back="bundle", **_LIAISON),
+    "LiaisonPorter":   _simple("지게꾼 차림의 사내", 1.68, 1.0, back="jige", **_LIAISON),
+})
 CHARACTERS.update(NPCS)
 
 BASE_HEIGHT = 1.72
@@ -496,6 +534,87 @@ def build_tophat(mats):
     return join(parts, "Cap")
 
 
+def build_fedora(mats):
+    """중절모: 넓은 챙 + 가운데가 눌린 낮은 통. band 색이 있으면 띠를 두른다."""
+    parts = []
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.0, depth=0.008, location=(0, 0.0, 1.668))
+    brim = bpy.context.active_object
+    brim.scale = (0.15, 0.165, 1.0)
+    bpy.ops.object.transform_apply(scale=True)
+    parts.append(brim)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.0, depth=0.10, location=(0, 0.0, 1.72))
+    crown = bpy.context.active_object
+    crown.scale = (0.088, 0.098, 1.0)
+    bpy.ops.object.transform_apply(scale=True)
+    bev = crown.modifiers.new("Bevel", 'BEVEL')
+    bev.width = 0.02
+    bev.segments = 3
+    apply_modifiers(crown)
+    # 위를 앞뒤로 눌러 가운데 홈
+    for v in crown.data.vertices:
+        if v.co.z > 1.76:
+            v.co.z -= 0.012 * max(0.0, 1.0 - abs(v.co.x) / 0.05)
+    parts.append(crown)
+    band = None
+    if "band" in mats:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.0, depth=0.022, location=(0, 0.0, 1.683))
+        band = bpy.context.active_object
+        band.scale = (0.091, 0.101, 1.0)
+        bpy.ops.object.transform_apply(scale=True)
+        parts.append(band)
+    for p in parts:
+        p.data.materials.append(mats["band"] if p is band else mats["cap"])
+        shade_smooth(p)
+    return join(parts, "Cap")
+
+
+def build_back_bundle(cfg, mats):
+    """등에 진 보따리 (장사꾼). 천으로 싼 네모 짐 + 가슴 앞 매듭."""
+    b = cfg.get("build", 1.0)
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0, 0.07 * b + 0.09, 1.20))
+    box = bpy.context.active_object
+    box.scale = (0.34, 0.18, 0.30)
+    bpy.ops.object.transform_apply(scale=True)
+    bev = box.modifiers.new("Bevel", 'BEVEL')
+    bev.width = 0.05
+    bev.segments = 3
+    apply_modifiers(box)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=0.035,
+                                         location=(0, -(0.07 * b + 0.01), 1.33))
+    knot = bpy.context.active_object
+    for p in (box, knot):
+        p.data.materials.append(mats["back"])
+        shade_smooth(p)
+    return join([box, knot], "Back")
+
+
+def build_jige(cfg, mats):
+    """지게 (지게꾼). 두 다리 기둥이 뒤로 조금 기울고, 가로대 둘, 뒤로 뻗은 가지 둘."""
+    b = cfg.get("build", 1.0)
+    y0 = 0.07 * b + 0.01
+    parts = []
+
+    def rod(p0, p1, r):
+        p0, p1 = Vector(p0), Vector(p1)
+        d = p1 - p0
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=r, depth=d.length, location=(p0 + p1) / 2)
+        ob = bpy.context.active_object
+        ob.rotation_mode = 'QUATERNION'
+        ob.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d.normalized())
+        bpy.ops.object.transform_apply(rotation=True)
+        parts.append(ob)
+
+    for sx in (1, -1):
+        rod((0.17 * sx, y0 + 0.02, 0.45), (0.15 * sx, y0 + 0.10, 1.58), 0.022)     # 다리 기둥
+        rod((0.17 * sx, y0 + 0.03, 0.78), (0.17 * sx, y0 + 0.36, 0.90), 0.016)     # 뒤로 뻗은 가지
+    rod((-0.17, y0 + 0.05, 0.92), (0.17, y0 + 0.05, 0.92), 0.016)                 # 가로대
+    rod((-0.16, y0 + 0.08, 1.32), (0.16, y0 + 0.08, 1.32), 0.016)
+    for p in parts:
+        p.data.materials.append(mats["back"])
+        shade_smooth(p)
+    return join(parts, "Back")
+
+
 def build_front_buttons(cfg, mats):
     """앞섶 단추 한 줄 (제복). 몸통 앞면(-Y)에 붙인다."""
     b = cfg.get("build", 1.0)
@@ -651,6 +770,12 @@ def build_character(key):
         extras.append(("hat", build_furhat(mats)))
     elif cfg.get("hat") == "tophat":
         extras.append(("hat", build_tophat(mats)))
+    elif cfg.get("hat") == "fedora":
+        extras.append(("hat", build_fedora(mats)))
+    if cfg.get("back") == "bundle":
+        extras.append(("back", build_back_bundle(cfg, mats)))
+    elif cfg.get("back") == "jige":
+        extras.append(("back", build_jige(cfg, mats)))
     if cfg.get("front_buttons"):
         extras.append(("buttons", build_front_buttons(cfg, mats)))
     extras.append(("face", build_face(mats)))
@@ -666,6 +791,8 @@ def build_character(key):
     for kind, ob in extras:
         if kind in ("vest", "buttons"):
             auto_weights(ob, arm, allowed=TORSO_BONES)
+        elif kind == "back":
+            auto_weights(ob, arm, rigid="UpperChest")
         else:
             auto_weights(ob, arm, rigid="Head")
 

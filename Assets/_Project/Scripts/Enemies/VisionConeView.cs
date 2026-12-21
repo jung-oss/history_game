@@ -136,19 +136,24 @@ namespace HistoryGame.Enemies
             mesh.RecalculateBounds();
         }
 
-        /// <summary>상태별 색. 순찰 초록, 의심 노랑, 수색 주황, 경보 빨강, 대화 하늘, 기절·포박 회색.</summary>
+        /// <summary>
+        /// 상태별 색 — 연결 규칙 3-1 색 예약표(경계 단계 흰 → 노랑 → 주황 → 빨강)를 따른다.
+        /// 순찰·대화 중 흰, 의심 노랑, 수색·동료 구하기 주황, 경보 빨강, 기절·포박·갇힘 회색.
+        /// (파랑은 아군 색, 초록·보라는 예약표에 없어 쓰지 않는다)
+        /// </summary>
         public static Color StateColor(AlertState state, float alpha)
         {
             Color c = state switch
             {
-                AlertState.Patrol => new Color(0.55f, 0.95f, 0.55f),
+                AlertState.Patrol => new Color(1f, 1f, 1f),
                 AlertState.Suspicious => new Color(1f, 0.9f, 0.25f),
                 AlertState.Search => new Color(1f, 0.6f, 0.15f),
                 AlertState.Alarm => new Color(1f, 0.2f, 0.2f),
-                AlertState.Distracted => new Color(0.5f, 0.8f, 1f),
-                AlertState.Reviving => new Color(0.85f, 0.5f, 1f),
+                AlertState.Distracted => new Color(1f, 1f, 1f),
+                AlertState.Reviving => new Color(1f, 0.6f, 0.15f),
                 AlertState.Unconscious => new Color(0.7f, 0.7f, 0.7f),
                 AlertState.TiedUp => new Color(0.6f, 0.6f, 0.6f),
+                AlertState.Confined => new Color(0.6f, 0.6f, 0.6f),
                 _ => Color.white
             };
             c.a = alpha;

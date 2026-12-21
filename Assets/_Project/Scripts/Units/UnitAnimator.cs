@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HistoryGame.Abilities;
+using HistoryGame.Enemies;
 using UnityEngine;
 
 namespace HistoryGame.Units
@@ -49,12 +50,28 @@ namespace HistoryGame.Units
         {
             if (hero != null)
                 hero.AbilityExecuted += OnAbilityExecuted;
+            EnemyController.FriskStarted += OnFriskStarted;
+            EnemyController.FriskEnded += OnFriskEnded;
         }
 
         void OnDisable()
         {
             if (hero != null)
                 hero.AbilityExecuted -= OnAbilityExecuted;
+            EnemyController.FriskStarted -= OnFriskStarted;
+            EnemyController.FriskEnded -= OnFriskEnded;
+            beingFrisked = false;
+        }
+
+        // 몸수색 받는 동안 두 손 들기 (②의 신호)
+        bool beingFrisked;
+        void OnFriskStarted(EnemyController guard, Unit target, float seconds)
+        {
+            if (target == unit) beingFrisked = true;
+        }
+        void OnFriskEnded(EnemyController guard, Unit target, FriskResult result)
+        {
+            if (target == unit) beingFrisked = false;
         }
 
         void Start()
@@ -96,9 +113,13 @@ namespace HistoryGame.Units
                 animator.SetBool(AnimNames.Crouch, unit.IsCrouched && !unit.IsCarrying);
             if (Has(AnimNames.Captured))
                 animator.SetBool(AnimNames.Captured, unit.IsCaptured);
+            if (Has(AnimNames.Traverse))
+                animator.SetInteger(AnimNames.Traverse, unit.IsCaptured ? 0 : (int)traversal);
             if (Has(AnimNames.Channel))
             {
                 var ch = hero != null && hero.IsChanneling ? hero.CurrentChannelAnim : ChannelAnim.None;
+                if (ch == ChannelAnim.None && beingFrisked && !unit.IsCaptured)
+                    ch = ChannelAnim.Frisked;
                 animator.SetInteger(AnimNames.Channel, (int)ch);
             }
 
@@ -122,6 +143,16 @@ namespace HistoryGame.Units
         {
             Trigger(ability.ExecuteAnim);
         }
+
+        /// <summary>
+        /// 이동 지점을 지나는 동안의 동작 (②의 이동 규칙이 부른다). 시작할 때 그 번호, 끝나면 None.
+        /// 1~3(담·창문)은 한 번 나오는 동작이라 지나는 시간을 동작 길이(0.8·1.6·1.2초)에 맞추면 자연스럽다.
+        /// 4~7(사다리·트러스·밧줄·개구멍)은 반복 동작 — 오를 때·내려갈 때 같은 동작을 쓴다.
+        /// </summary>
+        public void SetTraversal(TraversalKind kind) => traversal = kind;
+
+        public TraversalKind CurrentTraversal => traversal;
+        TraversalKind traversal;
 
         /// <summary>한 번 나오는 동작을 튼다 (다른 스크립트에서도 쓸 수 있다)</summary>
         public void Trigger(string name)

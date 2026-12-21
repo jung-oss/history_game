@@ -56,6 +56,9 @@ namespace HistoryGame.Enemies
         [Tooltip("경보 중 대상에게 이 거리(m)까지 다가가면 붙잡는다")]
         public float captureDistance = 1.3f;
 
+        [Tooltip("청각 배율 (1 = 보통). 발소리 반경 × 이 값 안이면 듣는다. 경비견은 크게(소리에 매우 민감)")]
+        public float hearingMultiplier = 1f;
+
         [Tooltip("기절에서 깨어난 뒤의 경계도 (0~1)")]
         public float awarenessAfterWaking = 0.6f;
 
@@ -78,5 +81,12 @@ namespace HistoryGame.Enemies
 
         [Range(0f, 1f), Tooltip("짖는 소리를 들은 경비의 경계도 (0~1). 1이면 바로 경보")]
         public float barkAwareness = 0.5f;
+
+        [Header("돌려 비추기 (철교 등불 보초 등)")]
+        [Range(0f, 720f), Tooltip("순찰 경로 끝(왕복 경로의 처음·마지막 지점, 도는 경로는 첫 지점)에 닿으면 이 각도(도)만큼 몸을 돌려 비춘다. 0 = 안 함, 360 = 한 바퀴. 시야 원뿔·등불 빛줄기가 몸을 따라 돈다")]
+        public float endSweepDegrees;
+
+        [Tooltip("그만큼 도는 데 걸리는 시간(초). 돈 뒤에 순찰 경로의 멈춤 시간을 마저 채운다")]
+        public float endSweepSeconds = 4f;
     }
 }

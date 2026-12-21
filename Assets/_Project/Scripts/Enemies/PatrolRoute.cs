@@ -14,6 +14,7 @@ namespace HistoryGame.Enemies
         bool loop = true;
 
         public float WaitSeconds => waitSeconds;
+        public bool Loop => loop;
         public int Count => transform.childCount;
 
         public Vector3 GetPoint(int index) => transform.GetChild(index).position;

@@ -36,9 +36,15 @@ namespace HistoryGame.Units
 
         /// <summary>
         /// 소지품·전달물이 바뀌었을 때 (진짜 통행증, 열쇠, 밀정 수첩, 기밀문서). HUD 신호 — ⑤가 듣는다.
-        /// 바뀐 뒤의 값은 unit.Passes, Keys, HasSpyNotebook, CarriesDocuments로 읽는다.
+        /// 바뀐 뒤의 값은 unit.Passes, Keys, HasSpyNotebook, CarriesDocuments, HasCipherGrid, DogFood로 읽는다.
         /// </summary>
         public static event Action<Unit> InventoryChanged;
+
+        /// <summary>
+        /// 변장이 들통났을 때 (유닛, 그 변장 이름). 적이 알아보고 경보를 울린 순간.
+        /// 감시 카드(변장 칸)가 듣는다. 변장 시간이 끝나거나 스스로 벗은 것은 들어가지 않는다.
+        /// </summary>
+        public static event Action<Unit, string> DisguiseBlown;
 
         [SerializeField] string displayName = "요원";
 
@@ -80,12 +86,36 @@ namespace HistoryGame.Units
         public bool IsSelected { get; private set; }
         public bool IsCrouched { get; private set; }
         public bool IsDisguised { get; private set; }
+
+        /// <summary>지금(또는 마지막으로) 쓴 변장 이름. 감시 카드에 기록된다</summary>
+        public string DisguiseName { get; private set; }
+
         public bool IsCaptured { get; private set; }
 
         /// <summary>쓰러진 적을 업고 있는가</summary>
         public bool IsCarrying { get; private set; }
         public float CaptureTimeLeft { get; private set; }
         public bool InShadow => ShadowZone.Contains(transform.position);
+
+        /// <summary>이동 지점(담·창문·사다리 등)을 지나는 중인가 (TraversalMover가 정한다)</summary>
+        public bool IsTraversing { get; internal set; }
+
+        /// <summary>지나는 중이면 그 종류, 아니면 None</summary>
+        public TraversalKind CurrentTraversal { get; internal set; }
+
+        /// <summary>최근(0.15초 안) 게임패드 직접 이동 방향. 없으면 0</summary>
+        public Vector3 RecentDirectInput => Time.time - lastDirectTime < 0.15f ? lastDirectInput : Vector3.zero;
+
+        Vector3 lastDirectInput;
+        float lastDirectTime = -1f;
+        float directLockUntil = -1f;
+        bool hasPendingDestination;
+        Vector3 pendingDestination;
+
+        /// <summary>걸어가는 중인가 (목적지가 남았거나 아직 움직이고 있음, 이동 지점을 지나는 중 포함)</summary>
+        public bool IsMoving => IsTraversing ||
+            agent != null && agent.enabled && agent.isOnNavMesh &&
+            (agent.pathPending || agent.remainingDistance > agent.stoppingDistance + 0.05f || agent.velocity.sqrMagnitude > 0.04f);
 
         /// <summary>안전 구역(이륭양행 안 등)에 있는가. 안에서는 적에게 보이지 않는다</summary>
         public bool InSafeZone => SafeZone.Contains(transform.position);
@@ -200,6 +230,38 @@ namespace HistoryGame.Units
         }
         bool hasSpyNotebook;
 
+        /// <summary>
+        /// 격자판(구멍 뚫린 종이)을 갖고 있는가 — 소지품. 기밀문서 속 암호문을 푸는 풀이표.
+        /// 기밀문서(전달물)와 한 사람이 둘 다 지닌 채 몸수색에 걸리면 빼앗긴다 (BodySearch).
+        /// </summary>
+        public bool HasCipherGrid
+        {
+            get => hasCipherGrid;
+            set
+            {
+                if (hasCipherGrid == value)
+                    return;
+                hasCipherGrid = value;
+                InventoryChanged?.Invoke(this);
+            }
+        }
+        bool hasCipherGrid;
+
+        /// <summary>개 먹이 개수 — 소지품. 던져 경비견을 끈다 (던지기는 다음 작업)</summary>
+        public int DogFood
+        {
+            get => dogFood;
+            set
+            {
+                value = Mathf.Max(0, value);
+                if (dogFood == value)
+                    return;
+                dogFood = value;
+                InventoryChanged?.Invoke(this);
+            }
+        }
+        int dogFood;
+
         /// <summary>발밑 위치 (NavMeshAgent의 바닥 띄움만큼 아래)</summary>
         public Vector3 FootPosition
         {
@@ -241,11 +303,18 @@ namespace HistoryGame.Units
             SetSelected(false);
         }
 
-        void OnEnable() => all.Add(this);
+        void OnEnable()
+        {
+            all.Add(this);
+            HistoryGame.Missions.OutlineColors.ModeChanged += RefreshMarkerColor;
+        }
+
+        void Start() => RefreshMarkerColor(); // 테두리 색 데이터는 씬이 다 올라온 뒤에 찾는다
 
         void OnDisable()
         {
             all.Remove(this);
+            HistoryGame.Missions.OutlineColors.ModeChanged -= RefreshMarkerColor;
             SetSelected(false);
         }
 
@@ -296,6 +365,13 @@ namespace HistoryGame.Units
 
             if (NavMesh.SamplePosition(destination, out var hit, 2f, NavMesh.AllAreas))
             {
+                if (IsTraversing)
+                {
+                    // 담·사다리를 지나는 중에는 끝난 뒤에 간다
+                    pendingDestination = hit.position;
+                    hasPendingDestination = true;
+                    return true;
+                }
                 agent.isStopped = false;
                 agent.SetDestination(hit.position);
                 return true;
@@ -314,6 +390,11 @@ namespace HistoryGame.Units
 
             direction.y = 0f;
             direction = Vector3.ClampMagnitude(direction, 1f);
+            lastDirectInput = direction;
+            lastDirectTime = Time.time;
+            // 이동 지점을 지나는 중이거나 그리로 가는 중이면 스틱으로 길을 끊지 않는다
+            if (IsTraversing || Time.time < directLockUntil)
+                return;
             if (agent.hasPath)
                 agent.ResetPath();
 
@@ -325,8 +406,24 @@ namespace HistoryGame.Units
 
         public void Stop()
         {
+            hasPendingDestination = false;
+            directLockUntil = -1f;
+            if (IsTraversing)
+                return; // 지나는 중에는 끝까지 간 뒤 멈춘다
             if (agent.isOnNavMesh)
                 agent.ResetPath();
+        }
+
+        /// <summary>게임패드 직접 이동이 이 시간(초) 동안 길을 끊지 않게 한다 (스틱으로 이동 지점에 들어갈 때)</summary>
+        internal void LockDirectInput(float seconds) => directLockUntil = seconds > 0f ? Time.time + seconds : -1f;
+
+        /// <summary>지나는 동안 받은 목적지를 꺼낸다 (TraversalMover가 지나기를 끝낸 뒤 부른다)</summary>
+        internal bool TakePendingDestination(out Vector3 destination)
+        {
+            destination = pendingDestination;
+            bool had = hasPendingDestination;
+            hasPendingDestination = false;
+            return had;
         }
 
         /// <summary>평소 이동 속도 설정 (영웅 데이터에서 부른다)</summary>
@@ -360,9 +457,23 @@ namespace HistoryGame.Units
         /// <summary>검문 통과 허가를 받는다 (통행증을 낸 뒤)</summary>
         public void GrantPass(float seconds) => PassTimeLeft = Mathf.Max(PassTimeLeft, seconds);
 
-        public void SetDisguised(bool disguised)
+        public void SetDisguised(bool disguised) => SetDisguised(disguised, null);
+
+        /// <summary>변장을 켜고 끈다. 켤 때 이름을 주면 그 변장으로 기록한다</summary>
+        public void SetDisguised(bool disguised, string disguiseName)
         {
             IsDisguised = disguised && !IsCaptured;
+            if (IsDisguised && !string.IsNullOrEmpty(disguiseName))
+                DisguiseName = disguiseName;
+        }
+
+        /// <summary>적이 변장을 알아봤다: 변장이 벗겨지고 DisguiseBlown 신호가 나간다</summary>
+        public void BlowDisguise()
+        {
+            if (!IsDisguised)
+                return;
+            IsDisguised = false;
+            DisguiseBlown?.Invoke(this, DisguiseName);
         }
 
         /// <summary>적에게 붙잡힌다. 제한 시간 안에 동료가 구출해야 한다.</summary>
@@ -415,8 +526,18 @@ namespace HistoryGame.Units
             marker.transform.SetParent(transform, false);
             marker.transform.localPosition = new Vector3(0f, footY / Mathf.Max(0.001f, transform.lossyScale.y) + 0.02f, 0f);
             marker.transform.localScale = new Vector3(1.4f, 0.01f, 1.4f);
-            marker.GetComponent<Renderer>().material.color = new Color(0.3f, 0.9f, 0.4f);
+            marker.GetComponent<Renderer>().material.color = PlayerColors.Get(ownerIndex);
             return marker;
+        }
+
+        /// <summary>선택 원판을 플레이어 대표 색으로 (색약 모드가 바뀌면 다시)</summary>
+        void RefreshMarkerColor()
+        {
+            if (selectionMarker == null)
+                return;
+            var r = selectionMarker.GetComponent<Renderer>();
+            if (r != null)
+                r.material.color = PlayerColors.Get(ownerIndex);
         }
     }
 }

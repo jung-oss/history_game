@@ -16,7 +16,9 @@ namespace HistoryGame.Missions
     ///
     /// 1. 작전 브리핑: 시간이 멈춘 채 이야기·조작·참여 상태를 보여 준다. 게임패드 참여도 이때 한다.
     ///    시작: Enter·Space, [작전 시작] 버튼, 또는 참여한 패드의 A
-    /// 2. 작전: 목표 3개 (문서 챙기기 → 압록강 건너기 → 연락원에게 전달)
+    /// 2. 작전: 목표 3개 (문서 챙기기 → 압록강 건너기 → 진짜 연락원에게 전달)
+    ///    성공 = 진짜 연락원이 문서를 받음 (Contact.DocumentsDelivered — 접선 LiaisonCandidate도 같은 신호, 12-18).
+    ///    밀정에게 넘기려 하면 경보만 울리고 실패는 아니다 (LiaisonMeeting.SpyHandoverAttempted).
     /// 3. 결과: 걸린 시간·경보·기절·붙잡힘 → 역사 노트 (기록 / 창작 / 오늘과의 연결)
     ///    넘기기: Enter·Space·→·패드 A / 뒤로: Backspace·←·패드 B / R·패드 Start: 다시 하기
     /// 실패 화면(붙잡힘 시간 초과, 모두 붙잡힘)은 HeroHud(⑤)가 그린다.
@@ -305,7 +307,7 @@ namespace HistoryGame.Missions
             y += 100f;
             GUI.Label(new Rect(x, y, w, 22f), "목표", title);
             GUI.Label(new Rect(x, y + 24f, w, 66f),
-                $"1. 이륭양행 사무실에서 기밀문서를 챙긴다\n2. 압록강을 건넌다 — {hero1Name}은 철교 검문소(위조 통행증), {hero2Name}는 언 강(뱃사공)\n3. 신의주 화물 열차 앞 연락원에게 문서를 넘긴다", line);
+                $"1. 이륭양행 사무실에서 기밀문서를 챙긴다\n2. 압록강을 건넌다 — {hero1Name}은 철교 검문소(위조 통행증), {hero2Name}는 언 강(뱃사공)\n3. 신의주 화물 열차 앞 연락원 후보 둘 가운데 진짜에게 암구호를 대고 문서를 넘긴다\n   (암구호: 이륭양행 책상의 격자판으로 암호문을 풀거나, 신의주에서 엿듣는다)", line);
 
             y += 104f;
             GUI.Label(new Rect(x, y, w, 22f), "참여", title);
@@ -356,7 +358,7 @@ namespace HistoryGame.Missions
             GUI.Label(new Rect(20f, 14f, 330f, 22f), $"{missionTitle}   {FormatTime(elapsed)}", title);
             DrawObjective(36f, documentsTaken, "이륭양행 사무실에서 기밀문서 챙기기");
             DrawObjective(56f, riverCrossed, "압록강 건너기 (두 요원 모두)");
-            DrawObjective(76f, false, "신의주 연락원에게 문서 전달");
+            DrawObjective(76f, false, "신의주 진짜 연락원에게 문서 전달 (암구호)");
             GUI.color = old;
         }
 

@@ -28,6 +28,7 @@ MonoBehaviour:
   searchSeconds: 5
   alarmLoseSightSeconds: 3
   captureDistance: 0
+  hearingMultiplier: 2
   awarenessAfterWaking: 0.6
   seesThroughDisguise: 1
   jurisdiction: 0

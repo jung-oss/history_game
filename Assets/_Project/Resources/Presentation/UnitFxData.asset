@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 582f7759f93c00b43b5cf109c4a882f9, type: 3}
+  m_Name: UnitFxData
+  m_EditorClassIdentifier: HistoryGame.Gameplay::HistoryGame.Presentation.UnitFxData
+  hideSmokeSphere: 1
+  smokeCylinderColor: {r: 0.78, g: 0.78, b: 0.78, a: 0.22}
+  smokeCylinderHeightScale: 1.2
+  smokeParticleColor: {r: 0.82, g: 0.82, b: 0.82, a: 0.55}
+  smokeParticles: 120
+  smokeParticleSizeScale: 0.7
+  smokeFadeSeconds: 1
+  stoneDustColor: {r: 0.55, g: 0.48, b: 0.4, a: 0.7}
+  stoneDustParticles: 18
+  stoneDustSize: 0.35
+  stoneDustLifetime: 0.7
+  stoneDustPool: 4
+  whistleClips:
+  - {fileID: 8300000, guid: 5834ab16ec664b746a37f74e61b3082d, type: 3}
+  - {fileID: 8300000, guid: 40f7418e790c6c44890827ef0d25332f, type: 3}
+  - {fileID: 8300000, guid: 6ba4730ac490b824e885d3176ec700c6, type: 3}
+  whistleCooldown: 4
+  whistleVolume: 0.9
+  barkClips:
+  - {fileID: 8300000, guid: decadb9333a8a8e46bded7ffa3758b08, type: 3}
+  - {fileID: 8300000, guid: 0a91f477bbdd1924ead4c632cd0f28ae, type: 3}
+  - {fileID: 8300000, guid: 7d4058216c334aa40a7ea1baba01aba1, type: 3}
+  barkVolume: 0.85
+  stoneClips:
+  - {fileID: 8300000, guid: 1b22fe5ce9b612349be867c6c17c8294, type: 3}
+  - {fileID: 8300000, guid: 13afad00261a12b48bf4d84d4edf4233, type: 3}
+  - {fileID: 8300000, guid: 07d929c78cf52514a813b897c08e7d15, type: 3}
+  stoneVolume: 0.7
+  spatialBlend: 0.8
+  minDistance: 8
+  maxDistance: 45
+  audioPool: 8
+  outputGroup: {fileID: 0}
+  lowQuality:
+    count: 0.35
+    size: 0.6
+    lifetime: 0.6
+    alpha: 0.75
+  normalQuality:
+    count: 1
+    size: 1
+    lifetime: 1
+    alpha: 1
+  highQuality:
+    count: 1.5
+    size: 1.05
+    lifetime: 1.15
+    alpha: 1
+  cipherGridPrefab: {fileID: 919132149155446097, guid: a49aee716dccddb4687d8448dee0f046, type: 3}
+  cipherLetterPrefab: {fileID: 919132149155446097, guid: 579e78b268c1a564eac41c615f5da935, type: 3}
+  handPropOffset: {x: 0, y: 0.08, z: 0.04}
+  handPropEuler: {x: -70, y: 0, z: 0}
+  capsulePropOffset: {x: 0.3, y: 1.1, z: 0.35}
+  lanternPrefab: {fileID: 919132149155446097, guid: 78bb2f366210a8440a239643cdfc85c7, type: 3}
+  lanternEnemyData: Enemy_BridgeLantern
+  lanternHandDrop: 0.04
+  lanternCapsuleOffset: {x: -0.3, y: 0.85, z: 0.15}
+  lanternLight: 1
+  lanternLightColor: {r: 1, g: 0.72, b: 0.4, a: 1}
+  lanternLightIntensity: 1.2
+  lanternLightRange: 4

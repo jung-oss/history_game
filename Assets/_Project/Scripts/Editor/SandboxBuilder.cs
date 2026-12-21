@@ -133,7 +133,8 @@ namespace HistoryGame.EditorTools
             Edit(pad2, so =>
             {
                 so.FindProperty("playerIndex").intValue = 1;
-                so.FindProperty("playerColor").colorValue = new Color(1f, 0.6f, 0.2f);
+                // 2P 밝은 하늘색 — 테두리·분할선과 같은 값 (결정 기록 12-18). 실행 중에는 ②의 PlayerColors가 OutlineColors 데이터에서 읽는다
+                so.FindProperty("playerColor").colorValue = new Color(0.55f, 0.88f, 1f);
             });
             pad2.enabled = false;
 

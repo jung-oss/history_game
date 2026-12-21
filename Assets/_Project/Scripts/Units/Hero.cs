@@ -88,9 +88,48 @@ namespace HistoryGame.Units
         void Awake()
         {
             unit = GetComponent<Unit>();
+            // 개 먹이를 줍는 맵이면 먹이 던지기를 붙인다 (마지막 능력 칸)
+            if (!TryGetComponent<DogFoodAbility>(out _) && SceneHasDogFood())
+                gameObject.AddComponent<DogFoodAbility>();
+
+            // 밧줄을 걸 수 있는 인물이고 맵에 밧줄 자리가 있으면 밧줄 걸기를 붙인다
+            if (data != null && data.canHangRope && !TryGetComponent<RopeAbility>(out _) && SceneHasRopePoint())
+                gameObject.AddComponent<RopeAbility>();
+
             GetComponents(abilities);
             Energy = MaxEnergy;
+
+            // 감시 카드는 모든 영웅이 한 장씩 가진다 (씬에 손으로 붙이지 않음)
+            if (!TryGetComponent<SurveillanceCard>(out _))
+                gameObject.AddComponent<SurveillanceCard>();
+
+            // 발소리 판정도 모든 영웅에게
+            if (!TryGetComponent<FootstepNoise>(out _))
+                gameObject.AddComponent<FootstepNoise>();
+
+            // 이동 지점(담·창문·사다리) 지나기도 모든 영웅에게
+            if (!TryGetComponent<TraversalMover>(out _))
+                gameObject.AddComponent<TraversalMover>();
         }
+
+        static bool SceneHasRopePoint()
+        {
+            foreach (var p in FindObjectsByType<TraversalPoint>(FindObjectsInactive.Exclude))
+                if (p.Kind == TraversalKind.Rope)
+                    return true;
+            return false;
+        }
+
+        static bool SceneHasDogFood()
+        {
+            foreach (var p in FindObjectsByType<ItemPickup>(FindObjectsInactive.Exclude))
+                if (p.Kind == ItemKind.DogFood)
+                    return true;
+            return false;
+        }
+
+        /// <summary>곁의 동료와 암호문 맞춰 보기를 할 수 있는가 (할 수 있으면 그 동료)</summary>
+        public Hero CipherPartner { get; private set; }
 
         void Start()
         {
@@ -109,6 +148,7 @@ namespace HistoryGame.Units
             float regen = data != null ? data.energyRegenPerSecond : 4f;
             Energy = Mathf.Min(MaxEnergy, Energy + regen * dt);
             ReportEnergy(false);
+            UpdateCipherPartner();
 
             if (unit.IsCaptured)
             {
@@ -229,6 +269,29 @@ namespace HistoryGame.Units
         {
             Energy = Mathf.Max(0f, Energy - amount);
             ReportEnergy(true);
+        }
+
+        void UpdateCipherPartner()
+        {
+            CipherMatch.CheckActive();
+            var partner = CipherMatch.InProgress ? null : CipherMatch.FindPartner(this);
+            if (partner == CipherPartner)
+                return;
+            var old = CipherPartner;
+            CipherPartner = partner;
+            CipherMatch.NotifyAvailability(this, partner != null ? partner : old, partner != null);
+        }
+
+        /// <summary>
+        /// 맵 물체가 시키는 손 작업(엿듣기 등). 시전 막대가 뜨고, 움직이거나 붙잡히면 취소된다.
+        /// 이미 다른 일을 하고 있으면 false.
+        /// </summary>
+        public bool BeginWork(string label, float seconds, Action done, ChannelAnim anim = ChannelAnim.KneelWork)
+        {
+            if (unit.IsCaptured || IsChanneling)
+                return false;
+            StartChannel(label, seconds, done, anim);
+            return true;
         }
 
         /// <summary>기력 신호를 보낸다. force가 아니면 정수 값이 바뀌었을 때만</summary>

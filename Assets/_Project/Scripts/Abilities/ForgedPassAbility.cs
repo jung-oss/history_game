@@ -1,3 +1,4 @@
+using System;
 using HistoryGame.Interactables;
 using HistoryGame.Units;
 using UnityEngine;
@@ -17,6 +18,9 @@ namespace HistoryGame.Abilities
     /// </summary>
     public class ForgedPassAbility : HeroAbility
     {
+        /// <summary>위조 통행증이 들켰을 때 (유닛). 감시 카드(변장·가명 칸)가 듣는다</summary>
+        public static event Action<Unit> ForgeryDetected;
+
         [SerializeField, Tooltip("일반 검문에서 들킬 확률(%)")]
         float baseRisk = 10f;
 
@@ -63,8 +67,16 @@ namespace HistoryGame.Abilities
             float risk = checkpoint.SpyWatching ? spyRisk : baseRisk;
             if (speaksLanguage && checkpoint.Jurisdiction != Jurisdiction.RussianRailway)
                 risk -= 5f;
-            if (unit.IsDisguised)
+            // 감시 카드 보정 (하얼빈부터. MVP는 0)
+            float surveillance = 0f;
+            bool disguiseReused = false;
+            var card = unit.GetComponent<SurveillanceCard>();
+            if (card != null)
+                surveillance = card.ForgeryRiskBonus(checkpoint.SpyWatching, out disguiseReused);
+
+            if (unit.IsDisguised && !disguiseReused)
                 risk -= 5f;
+            risk += surveillance;
             if (checkpoint.GuardsSuspicious)
                 risk += 15f;
             if (unit.CarriesDocuments)
@@ -89,11 +101,14 @@ namespace HistoryGame.Abilities
             {
                 // 들켰다: 위조 통행증은 이미 한 장 줄었다(빼앗김)
                 checkpoint.ReportForgery(unit);
+                ForgeryDetected?.Invoke(unit);
+                BodySearch.Apply(unit, null); // 검문 경비는 이미 쫓기 시작했다 (ReportForgery)
                 Hero.Announce(unit, $"{checkpoint.DisplayName}: 위조 통행증이 들켰다! 빼앗기고 헌병이 쫓아온다");
                 return;
             }
 
             unit.GrantPass(data.duration);
+            checkpoint.RequestFrisk(unit); // 통과해도 몸수색은 받는다 (결정 기록 12-18)
             Hero.Announce(unit, $"{checkpoint.DisplayName}: 위조 통행증({JurisdictionInfo.Name(checkpoint.Jurisdiction)}용)이 통했다 — {data.duration:0}초 안에 지나가세요");
         }
     }

@@ -35,7 +35,7 @@ namespace HistoryGame.Abilities
             }
 
             unit.SetCrouched(false);
-            unit.SetDisguised(true);
+            unit.SetDisguised(true, data.displayName); // 변장 이름 = 능력 데이터의 이름 (감시 카드에 기록)
             timeLeft = data.duration;
         }
     }

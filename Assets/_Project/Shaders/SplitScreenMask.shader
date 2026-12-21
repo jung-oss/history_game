@@ -1,6 +1,7 @@
 // 동적 화면 분할 합성용 셰이더 (UI RawImage에 쓴다).
 // 2P 카메라가 그린 화면(_MainTex)을, 분할선의 2P 쪽 반평면에만 보여 준다.
 // _Normal: 화면 가운데를 지나는 분할선의 법선 (화면 비율을 맞춘 좌표, 1P 쪽 → 2P 쪽)
+// 분할선은 두 색: 1P 쪽 반은 _LineColor, 2P 쪽 반은 _LineColorB (결정 기록 2026-12-18: 두 사람의 대표 색)
 Shader "HistoryGame/SplitScreenMask"
 {
     Properties
@@ -9,7 +10,8 @@ Shader "HistoryGame/SplitScreenMask"
         _Normal ("Split Normal", Vector) = (1, 0, 0, 0)
         _Aspect ("Aspect", Float) = 1.7777
         _LineWidth ("Line Width", Float) = 0.004
-        _LineColor ("Line Color", Color) = (0.05, 0.05, 0.08, 0.9)
+        _LineColor ("Line Color (1P side)", Color) = (0.25, 0.5, 1, 0.9)
+        _LineColorB ("Line Color (2P side)", Color) = (0.55, 0.88, 1, 0.9)
     }
 
     SubShader
@@ -32,6 +34,7 @@ Shader "HistoryGame/SplitScreenMask"
             float _Aspect;
             float _LineWidth;
             float4 _LineColor;
+            float4 _LineColorB;
 
             struct appdata
             {
@@ -66,9 +69,12 @@ Shader "HistoryGame/SplitScreenMask"
                 fixed4 col = tex2D(_MainTex, i.uv);
                 col.a = 1;
 
-                // 분할선
+                // 분할선: 1P 쪽 반은 1P 색, 2P 쪽 반은 2P 색
                 if (abs(d) <= _LineWidth)
-                    col.rgb = lerp(col.rgb, _LineColor.rgb, _LineColor.a);
+                {
+                    float4 lineCol = d < 0 ? _LineColor : _LineColorB;
+                    col.rgb = lerp(col.rgb, lineCol.rgb, lineCol.a);
+                }
 
                 return col;
             }
