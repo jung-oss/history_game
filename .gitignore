@@ -12,6 +12,13 @@
 /[Uu]ser[Ss]ettings/
 *.log
 
+
+/[Aa]ssets/_Recovery/
+/[Aa]ssets/_Recovery.meta
+/Claude outputs/
+/history_game/
+
+
 # MemoryCaptures can get excessive in size.
 # They also could contain extremely sensitive data
 /[Mm]emoryCaptures/
